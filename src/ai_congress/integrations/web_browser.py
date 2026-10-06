@@ -9,6 +9,7 @@ from typing import Optional, Dict, Any
 from urllib.parse import urljoin, urlparse
 import asyncio
 import aiohttp
+from aiohttp.abc import AbstractResolver
 from bs4 import BeautifulSoup
 import trafilatura
 
@@ -41,11 +42,39 @@ async def assert_public_url(url: str) -> None:
     except socket.gaierror as e:
         raise UnsafeURLError(f"Cannot resolve host {host}: {e}") from e
     for info in infos:
-        addr = ipaddress.ip_address(info[4][0].split("%")[0])
-        if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped:
-            addr = addr.ipv4_mapped
-        if not addr.is_global:
-            raise UnsafeURLError(f"Refusing to fetch non-public address {addr} for host {host}")
+        _assert_global(info[4][0], host)
+
+
+def _assert_global(address: str, host: str) -> None:
+    addr = ipaddress.ip_address(address.split("%")[0])
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped:
+        addr = addr.ipv4_mapped
+    if not addr.is_global:
+        raise UnsafeURLError(f"Refusing to fetch non-public address {addr} for host {host}")
+
+
+class PublicOnlyResolver(AbstractResolver):
+    """aiohttp resolver that only ever hands out globally routable addresses.
+
+    ``assert_public_url`` resolves once up front, but aiohttp resolves again
+    when it connects, so a DNS-rebinding host could answer public first and
+    private second. Filtering inside the connector's own resolver pins the
+    connection to validated IPs (SNI/Host still use the original hostname).
+    """
+
+    def __init__(self, inner: Optional[AbstractResolver] = None):
+        self._inner = inner or aiohttp.ThreadedResolver()
+
+    async def resolve(self, host, port=0, family=socket.AF_INET):
+        results = await self._inner.resolve(host, port, family)
+        for r in results:
+            _assert_global(r["host"], host)
+        if not results:
+            raise UnsafeURLError(f"No addresses for host {host}")
+        return results
+
+    async def close(self) -> None:
+        await self._inner.close()
 
 
 class WebBrowser:
@@ -82,7 +111,8 @@ class WebBrowser:
             # Fetch page, validating every redirect hop against the SSRF guard
             timeout = aiohttp.ClientTimeout(total=self.timeout)
             current = url
-            async with aiohttp.ClientSession(timeout=timeout) as session:
+            connector = aiohttp.TCPConnector(resolver=PublicOnlyResolver())
+            async with aiohttp.ClientSession(timeout=timeout, connector=connector) as session:
                 for _ in range(MAX_REDIRECTS + 1):
                     await assert_public_url(current)
                     async with session.get(current, allow_redirects=False) as response:

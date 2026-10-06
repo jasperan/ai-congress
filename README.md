@@ -363,6 +363,10 @@ Plus: Performance profiling, debate replay, chunk-level attribution, minority re
 | `POST` | `/api/images/generate` | Image generation |
 | `GET` | `/api/personalities` | List personality sets |
 
+**Rate limiting and client IP.** `/api/*` requests are limited per client IP (60/min, 120/min for `/api/chat` and `/api/deliberation`; loopback is exempt). The `X-Forwarded-For` header is trusted only when the direct TCP peer is loopback (a reverse proxy on the same host); from any other peer it is ignored, so remote clients cannot spoof their address. Behind a proxy on a different host, every client shares the proxy's IP bucket.
+
+**`/api/browse`** only fetches public `http(s)` hosts: loopback, private, link-local and other non-global addresses are refused, including on redirects and at connect time (DNS-rebinding safe).
+
 ## Configuration
 
 ### Inference backends
