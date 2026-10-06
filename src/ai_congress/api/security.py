@@ -117,8 +117,11 @@ class RateLimiter:
         # or rotate fake IPs to grow the hit table without bound.
         if peer in ("127.0.0.1", "::1"):
             forwarded = request.headers.get("x-forwarded-for", "")
-            if forwarded:
-                return forwarded.split(",")[0].strip()
+            # Rightmost entry: the one appended by our own proxy. Earlier
+            # entries are whatever the client chose to send.
+            hops = [h.strip() for h in forwarded.split(",") if h.strip()]
+            if hops:
+                return hops[-1]
         return peer
 
     def is_allowed(self, request: Request) -> Tuple[bool, int]:

@@ -53,6 +53,17 @@ app = FastAPI(
 _SENSITIVE_HEADERS = {"x-api-key", "authorization", "cookie", "proxy-authorization"}
 
 
+_SENSITIVE_PARAMS = ("api_key", "apikey", "token", "key", "password", "secret", "auth")
+
+
+def _redact_params(params) -> dict:
+    """Query params safe for logging: credential-like keys are masked."""
+    return {
+        k: ("***" if any(m in k.lower() for m in _SENSITIVE_PARAMS) else v)
+        for k, v in dict(params).items()
+    }
+
+
 def _redact_headers(headers) -> dict:
     """Header dict safe for logging: credential values are masked."""
     return {
@@ -92,7 +103,7 @@ async def log_requests(request: Request, call_next):
     # Log request
     logger.info(f"→ {request.method} {request.url.path}")
     logger.debug(f"  Headers: {_redact_headers(request.headers)}")
-    logger.debug(f"  Query params: {dict(request.query_params)}")
+    logger.debug(f"  Query params: {_redact_params(request.query_params)}")
 
     try:
         response = await call_next(request)

@@ -107,3 +107,21 @@ def test_chat_rag_top_k_never_zero(client, monkeypatch):
     })
     assert resp.status_code == 200, resp.text
     assert seen == [1] * 5
+
+
+def test_xff_uses_rightmost_hop_from_loopback_proxy():
+    # nginx appends the real client last; the client-supplied prefix is untrusted.
+    limiter = RateLimiter(limit=1, window_s=60)
+    spoofed = _req("127.0.0.1", xff="127.0.0.1, 203.0.113.9")
+    assert limiter.is_allowed(spoofed)[0] is True
+    assert limiter.is_allowed(spoofed)[0] is False
+    assert list(limiter._hits) == ["203.0.113.9"]
+
+
+def test_request_log_redacts_query_credentials(client, caplog):
+    import logging
+
+    with caplog.at_level(logging.DEBUG, logger="ai_congress.api.main"):
+        client.get("/api/personality-lists?api_key=qk-777&token=tk-888&page=2")
+    assert "qk-777" not in caplog.text and "tk-888" not in caplog.text
+    assert "page" in caplog.text

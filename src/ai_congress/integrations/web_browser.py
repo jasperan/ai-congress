@@ -45,11 +45,32 @@ async def assert_public_url(url: str) -> None:
         _assert_global(info[4][0], host)
 
 
+# IPv6 prefixes that embed an IPv4 address in the low 32 bits. ``is_global``
+# reports several of them as public even when the embedded IPv4 is loopback.
+_EMBEDDED_V4_PREFIXES = (
+    ipaddress.ip_network("::/96"),            # IPv4-compatible (deprecated)
+    ipaddress.ip_network("::ffff:0:0:0/96"),  # IPv4-translated (SIIT)
+    ipaddress.ip_network("64:ff9b::/96"),     # NAT64
+    ipaddress.ip_network("64:ff9b:1::/48"),   # local-use NAT64
+)
+
+
+def _is_public(addr) -> bool:
+    if isinstance(addr, ipaddress.IPv6Address):
+        if addr.ipv4_mapped:
+            return _is_public(addr.ipv4_mapped)
+        if addr.sixtofour:
+            return _is_public(addr.sixtofour)
+        if addr.teredo:
+            return _is_public(addr.teredo[0]) and _is_public(addr.teredo[1])
+        if any(addr in net for net in _EMBEDDED_V4_PREFIXES):
+            return _is_public(ipaddress.IPv4Address(int(addr) & 0xFFFFFFFF))
+    return addr.is_global
+
+
 def _assert_global(address: str, host: str) -> None:
     addr = ipaddress.ip_address(address.split("%")[0])
-    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped:
-        addr = addr.ipv4_mapped
-    if not addr.is_global:
+    if not _is_public(addr):
         raise UnsafeURLError(f"Refusing to fetch non-public address {addr} for host {host}")
 
 
