@@ -2,14 +2,50 @@
 Web Browsing Module
 Fetches and parses web page content for RAG
 """
+import ipaddress
 import logging
+import socket
 from typing import Optional, Dict, Any
+from urllib.parse import urljoin, urlparse
 import asyncio
 import aiohttp
 from bs4 import BeautifulSoup
 import trafilatura
 
 logger = logging.getLogger(__name__)
+
+MAX_REDIRECTS = 5
+
+
+class UnsafeURLError(ValueError):
+    """Raised when a URL targets a non-public host (SSRF guard)."""
+
+
+async def assert_public_url(url: str) -> None:
+    """Reject non-http(s) URLs and hosts resolving to private/loopback/link-local space.
+
+    The API exposes URL fetching to callers, so without this guard it is a
+    server-side request forgery primitive (cloud metadata, localhost services).
+    """
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise UnsafeURLError(f"Unsupported URL scheme: {parsed.scheme or '(none)'}")
+    host = parsed.hostname
+    if not host:
+        raise UnsafeURLError("URL has no host")
+    try:
+        infos = await asyncio.get_running_loop().getaddrinfo(
+            host, parsed.port or (443 if parsed.scheme == "https" else 80),
+            type=socket.SOCK_STREAM,
+        )
+    except socket.gaierror as e:
+        raise UnsafeURLError(f"Cannot resolve host {host}: {e}") from e
+    for info in infos:
+        addr = ipaddress.ip_address(info[4][0].split("%")[0])
+        if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped:
+            addr = addr.ipv4_mapped
+        if not addr.is_global:
+            raise UnsafeURLError(f"Refusing to fetch non-public address {addr} for host {host}")
 
 
 class WebBrowser:
@@ -43,19 +79,40 @@ class WebBrowser:
         try:
             logger.info(f"Fetching URL: {url}")
             
-            # Fetch page
-            async with aiohttp.ClientSession() as session:
-                async with session.get(url, timeout=self.timeout) as response:
-                    if response.status != 200:
-                        return {
-                            'success': False,
-                            'error': f'HTTP {response.status}',
-                            'url': url
-                        }
-                    
-                    html = await response.text()
-                    content_type = response.headers.get('Content-Type', '')
-            
+            # Fetch page, validating every redirect hop against the SSRF guard
+            timeout = aiohttp.ClientTimeout(total=self.timeout)
+            current = url
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                for _ in range(MAX_REDIRECTS + 1):
+                    await assert_public_url(current)
+                    async with session.get(current, allow_redirects=False) as response:
+                        if response.status in (301, 302, 303, 307, 308):
+                            location = response.headers.get('Location')
+                            if not location:
+                                return {
+                                    'success': False,
+                                    'error': f'HTTP {response.status} without Location',
+                                    'url': url
+                                }
+                            current = urljoin(current, location)
+                            continue
+                        if response.status != 200:
+                            return {
+                                'success': False,
+                                'error': f'HTTP {response.status}',
+                                'url': url
+                            }
+
+                        html = await response.text()
+                        content_type = response.headers.get('Content-Type', '')
+                        break
+                else:
+                    return {
+                        'success': False,
+                        'error': 'Too many redirects',
+                        'url': url
+                    }
+
             # Parse with BeautifulSoup
             soup = BeautifulSoup(html, 'html.parser')
             
