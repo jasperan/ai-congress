@@ -91,7 +91,7 @@ async def chat(request: ChatRequest):
                 for doc_id in request.document_ids:
                     chunks = await rag_engine.retrieve_context(
                         augmented_prompt,
-                        top_k=config.rag.top_k // len(request.document_ids),
+                        top_k=max(1, config.rag.top_k // len(request.document_ids)),
                         document_id=doc_id
                     )
                     all_chunks.extend(chunks)
