@@ -62,3 +62,48 @@ def test_delete_missing_document_is_404(client, monkeypatch):
     monkeypatch.setattr(documents, "rag_engine", _Rag())
     resp = client.delete("/api/documents/nope")
     assert resp.status_code == 404
+
+
+def test_request_log_redacts_credentials(client, caplog):
+    import logging
+
+    with caplog.at_level(logging.DEBUG, logger="ai_congress.api.main"):
+        client.get(
+            "/api/personality-lists",
+            headers={"X-API-Key": "s3cret-key", "Authorization": "Bearer tok123", "Cookie": "sid=abc999"},
+        )
+    text = caplog.text
+    assert "Headers" in text
+    for secret in ("s3cret-key", "tok123", "abc999"):
+        assert secret not in text
+
+
+def test_chat_rag_top_k_never_zero(client, monkeypatch):
+    from ai_congress.api.routes import chat as chat_routes
+
+    seen = []
+
+    class _Rag:
+        async def retrieve_context(self, query, top_k=None, document_id=None):
+            seen.append(top_k)
+            return []
+
+    monkeypatch.setattr(chat_routes, "rag_engine", _Rag())
+    monkeypatch.setattr(chat_routes.config.rag, "top_k", 2)
+    monkeypatch.setattr(chat_routes.event_logger, "log", lambda *a, **k: None)
+
+    async def _noop(*a, **k):
+        return None
+
+    monkeypatch.setattr(chat_routes.event_logger, "log_session", _noop)
+
+    async def _swarm(**kw):
+        return {"final_answer": "x", "confidence": 1.0}
+
+    monkeypatch.setattr(chat_routes.swarm, "multi_model_swarm", _swarm)
+    resp = client.post("/api/chat", json={
+        "prompt": "q", "models": ["m"], "mode": "multi_model",
+        "document_ids": ["a", "b", "c", "d", "e"],
+    })
+    assert resp.status_code == 200, resp.text
+    assert seen == [1] * 5

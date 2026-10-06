@@ -50,6 +50,17 @@ app = FastAPI(
 
 # ── Middleware ──────────────────────────────────────────────────────────
 
+_SENSITIVE_HEADERS = {"x-api-key", "authorization", "cookie", "proxy-authorization"}
+
+
+def _redact_headers(headers) -> dict:
+    """Header dict safe for logging: credential values are masked."""
+    return {
+        k: ("***" if k.lower() in _SENSITIVE_HEADERS else v)
+        for k, v in dict(headers).items()
+    }
+
+
 # Request logging middleware
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
@@ -80,7 +91,7 @@ async def log_requests(request: Request, call_next):
 
     # Log request
     logger.info(f"→ {request.method} {request.url.path}")
-    logger.debug(f"  Headers: {dict(request.headers)}")
+    logger.debug(f"  Headers: {_redact_headers(request.headers)}")
     logger.debug(f"  Query params: {dict(request.query_params)}")
 
     try:
