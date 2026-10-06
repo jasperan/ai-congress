@@ -9,8 +9,9 @@ import logging
 import os
 from typing import List
 
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 import time
@@ -60,12 +61,22 @@ async def log_requests(request: Request, call_next):
     from .state import security_ctx
     path = request.url.path
     if path.startswith("/api/") and not path.startswith("/api/observability"):
-        if path.startswith("/api/chat") or path.startswith("/api/deliberation"):
-            from .security import check_rate_limit
-            check_rate_limit(security_ctx.high_rate_limiter, request)
-        else:
-            from .security import check_rate_limit
-            check_rate_limit(security_ctx.rate_limiter, request)
+        from .security import check_rate_limit
+        limiter = (
+            security_ctx.high_rate_limiter
+            if path.startswith("/api/chat") or path.startswith("/api/deliberation")
+            else security_ctx.rate_limiter
+        )
+        try:
+            check_rate_limit(limiter, request)
+        except HTTPException as exc:
+            # HTTPException raised inside http middleware bypasses FastAPI's
+            # exception handlers and surfaces as a 500, so respond directly.
+            return JSONResponse(
+                status_code=exc.status_code,
+                content={"detail": exc.detail},
+                headers=exc.headers,
+            )
 
     # Log request
     logger.info(f"→ {request.method} {request.url.path}")

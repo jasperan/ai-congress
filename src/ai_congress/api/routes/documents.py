@@ -101,6 +101,8 @@ async def delete_document(document_id: str):
         else:
             raise HTTPException(status_code=404, detail="Document not found")
 
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Delete document error: {e}")
         raise HTTPException(status_code=500, detail=str(e))

@@ -1,0 +1,64 @@
+"""Regression tests for API-boundary defects (rate limit, XFF, delete 404)."""
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from ai_congress.api.security import RateLimiter
+
+
+def _req(peer, xff=None):
+    headers = {"x-forwarded-for": xff} if xff else {}
+    return SimpleNamespace(client=SimpleNamespace(host=peer), headers=headers)
+
+
+class TestRateLimiterSpoofing:
+    def test_remote_peer_cannot_spoof_loopback_via_xff(self):
+        limiter = RateLimiter(limit=1, window_s=60)
+        req = _req("203.0.113.5", xff="127.0.0.1")
+        assert limiter.is_allowed(req)[0] is True
+        assert limiter.is_allowed(req)[0] is False
+
+    def test_remote_peer_cannot_rotate_fake_ips(self):
+        limiter = RateLimiter(limit=1, window_s=60)
+        assert limiter.is_allowed(_req("203.0.113.5", xff="1.1.1.1"))[0] is True
+        assert limiter.is_allowed(_req("203.0.113.5", xff="2.2.2.2"))[0] is False
+
+    def test_idle_entries_pruned(self):
+        limiter = RateLimiter(limit=5, window_s=0.0)
+        limiter.MAX_TRACKED_IPS = 3
+        for i in range(10):
+            limiter.is_allowed(_req(f"198.51.100.{i}"))
+        assert len(limiter._hits) <= 4
+
+
+@pytest.fixture
+def client():
+    from ai_congress.api.main import app
+
+    app.router.on_startup.clear()
+    app.router.on_shutdown.clear()
+    return TestClient(app, raise_server_exceptions=False)
+
+
+def test_rate_limit_returns_429_not_500(client, monkeypatch):
+    from ai_congress.api.state import security_ctx
+
+    limiter = RateLimiter(limit=1, window_s=60, limit_loopback=True)
+    monkeypatch.setattr(security_ctx, "rate_limiter", limiter)
+    assert client.get("/api/personality-lists").status_code == 200
+    resp = client.get("/api/personality-lists")
+    assert resp.status_code == 429
+    assert "Rate limit" in resp.json()["detail"]
+
+
+def test_delete_missing_document_is_404(client, monkeypatch):
+    from ai_congress.api.routes import documents
+
+    class _Rag:
+        async def delete_document(self, document_id):
+            return False
+
+    monkeypatch.setattr(documents, "rag_engine", _Rag())
+    resp = client.delete("/api/documents/nope")
+    assert resp.status_code == 404
