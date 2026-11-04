@@ -33,28 +33,28 @@ const INITIAL_MODELS: ModelState[] = MODEL_NAMES.map((name, i) => ({
 }));
 
 const TOTAL_VRAM = 24_000; // 24 GB
-const ACCENT = "#fb923c";
+const ACCENT = "#8c7444";
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                           */
 /* ------------------------------------------------------------------ */
 
 function statusColor(s: HealthStatus) {
-  if (s === "healthy") return "#4ade80";
-  if (s === "slow") return "#facc15";
-  return "#f43f5e";
+  if (s === "healthy") return "#33643f";
+  if (s === "slow") return "#96692b";
+  return "#9a3f36";
 }
 
 function circuitBadgeColor(c: CircuitState) {
-  if (c === "closed") return "#4ade80";
-  if (c === "open") return "#f43f5e";
-  return "#facc15";
+  if (c === "closed") return "#33643f";
+  if (c === "open") return "#9a3f36";
+  return "#96692b";
 }
 
 function degradationColor(d: DegradationLevel) {
-  if (d === "full") return "#4ade80";
-  if (d === "simplified") return "#facc15";
-  return "#f43f5e";
+  if (d === "full") return "#33643f";
+  if (d === "simplified") return "#96692b";
+  return "#9a3f36";
 }
 
 function degradationLabel(d: DegradationLevel) {
@@ -209,26 +209,26 @@ export default function CircuitBreakerWidget() {
   /* ================================================================ */
 
   return (
-    <div className="widget-container ch7">
-      <div className="widget-label">Interactive &middot; Resilience &amp; Coordination</div>
+    <div className="widget-container">
+      <div className="widget-label">Resilience</div>
 
       {/* ---- Header Stats ---- */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem", flexWrap: "wrap", gap: "0.75rem" }}>
         <div style={{ display: "flex", gap: "1.5rem", alignItems: "center", flexWrap: "wrap" }}>
           {/* Degradation mode */}
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <span style={{ fontSize: "0.72rem", color: "#a1a1aa", fontFamily: "var(--font-mono), monospace", textTransform: "uppercase", letterSpacing: "0.05em" }}>Mode</span>
+            <span style={{ fontSize: "0.75rem", color: "#746a58", fontFamily: "var(--font-mono), ui-monospace, monospace", letterSpacing: "0" }}>Mode</span>
             <span
               style={{
                 fontSize: "0.78rem",
-                fontFamily: "var(--font-mono), monospace",
-                fontWeight: 600,
+                fontFamily: "var(--font-mono), ui-monospace, monospace",
+                fontWeight: 500,
                 color: degradationColor(degradation),
-                padding: "0.15rem 0.55rem",
+                padding: "4px 10px",
                 borderRadius: 4,
-                border: `1px solid ${degradationColor(degradation)}33`,
-                background: `${degradationColor(degradation)}11`,
-                transition: "all 0.4s ease",
+                border: "1px solid var(--line)",
+                background: "var(--surface-2)",
+                transition: "color 140ms cubic-bezier(0.22, 1, 0.36, 1)",
               }}
             >
               {degradationLabel(degradation)}
@@ -236,17 +236,17 @@ export default function CircuitBreakerWidget() {
           </div>
           {/* Failure count */}
           <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
-            <span style={{ fontSize: "0.72rem", color: "#a1a1aa", fontFamily: "var(--font-mono), monospace", textTransform: "uppercase", letterSpacing: "0.05em" }}>Failures</span>
-            <span style={{ fontSize: "0.85rem", fontFamily: "var(--font-mono), monospace", fontWeight: 700, color: totalFailures > 0 ? "#f43f5e" : "#4ade80" }}>{totalFailures}</span>
+            <span style={{ fontSize: "0.75rem", color: "#746a58", fontFamily: "var(--font-mono), ui-monospace, monospace", letterSpacing: "0" }}>Failures</span>
+            <span style={{ fontSize: "0.85rem", fontFamily: "var(--font-mono), ui-monospace, monospace", fontWeight: 500, color: totalFailures > 0 ? "#9a3f36" : "#33643f" }}>{totalFailures}</span>
           </div>
         </div>
 
         {/* Controls */}
         <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-          <button className="btn-mono" onClick={simulateFailure} style={{ borderColor: "#f43f5e44", color: "#f43f5e" }}>Simulate Failure</button>
-          <button className="btn-mono" onClick={simulateSlow} style={{ borderColor: "#facc1544", color: "#facc15" }}>Simulate Slow</button>
-          <button className="btn-mono" onClick={recovery} style={{ borderColor: `${ACCENT}44`, color: ACCENT }}>Recovery</button>
-          <button className="btn-mono" onClick={resetAll}>Reset All</button>
+          <button className="btn-mono" onClick={simulateFailure}>Fail a model</button>
+          <button className="btn-mono" onClick={simulateSlow}>Slow a model</button>
+          <button className="btn-mono" onClick={recovery} style={{ color: "#6d5833" }}>Recover</button>
+          <button className="btn-mono" onClick={resetAll}>Reset</button>
         </div>
       </div>
 
@@ -270,34 +270,33 @@ export default function CircuitBreakerWidget() {
           style={{
             textAlign: "center",
             fontSize: "0.75rem",
-            fontFamily: "var(--font-mono), monospace",
-            color: ACCENT,
-            marginBottom: "0.75rem",
-            animation: "fadeIn 0.3s ease-out",
+            fontFamily: "var(--font-mono), ui-monospace, monospace",
+            color: "#6d5833",
+            marginBottom: 12,
           }}
         >
-          Routing traffic around <span style={{ color: "#f43f5e", fontWeight: 700 }}>{routingAnim}</span> &rarr; remaining healthy models
+          Routing traffic around <span style={{ color: "#9a3f36", fontWeight: 500 }}>{routingAnim}</span> &rarr; remaining healthy models
         </div>
       )}
 
       {/* ---- VRAM Bar ---- */}
       <div style={{ marginBottom: "1rem" }}>
         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.35rem" }}>
-          <span style={{ fontSize: "0.7rem", fontFamily: "var(--font-mono), monospace", color: "#a1a1aa", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-            GPU VRAM Utilization
+          <span style={{ fontSize: "0.7rem", fontFamily: "var(--font-mono), ui-monospace, monospace", color: "#746a58", letterSpacing: "0" }}>
+            GPU VRAM utilization
           </span>
-          <span style={{ fontSize: "0.72rem", fontFamily: "var(--font-mono), monospace", color: vramPct > 85 ? "#f43f5e" : vramPct > 60 ? "#facc15" : "#4ade80" }}>
+          <span style={{ fontSize: "0.75rem", fontFamily: "var(--font-mono), ui-monospace, monospace", color: vramPct > 85 ? "#9a3f36" : vramPct > 60 ? "#96692b" : "#33643f" }}>
             {totalVram.toLocaleString()} / {TOTAL_VRAM.toLocaleString()} MB ({vramPct}%)
           </span>
         </div>
-        <div style={{ height: 8, borderRadius: 4, background: "rgba(255,255,255,0.06)", overflow: "hidden" }}>
+        <div style={{ height: 8, borderRadius: 4, background: "rgba(36,33,28,0.05)", overflow: "hidden" }}>
           <div
             style={{
               height: "100%",
               width: `${vramPct}%`,
               borderRadius: 4,
-              background: vramPct > 85 ? "linear-gradient(90deg, #f43f5e, #fb7185)" : vramPct > 60 ? `linear-gradient(90deg, #facc15, ${ACCENT})` : "linear-gradient(90deg, #4ade80, #34d399)",
-              transition: "width 0.6s ease, background 0.6s ease",
+              background: vramPct > 85 ? "#9a3f36" : vramPct > 60 ? "#96692b" : "#6d5833",
+              transition: "width 400ms cubic-bezier(0.22, 1, 0.36, 1), background-color 400ms cubic-bezier(0.22, 1, 0.36, 1)",
             }}
           />
         </div>
@@ -306,14 +305,13 @@ export default function CircuitBreakerWidget() {
             <span
               key={m.name}
               style={{
-                fontSize: "0.6rem",
-                fontFamily: "var(--font-mono), monospace",
-                color: m.circuit === "open" ? "#a1a1aa44" : "#a1a1aa",
+                fontSize: "0.6875rem",
+                fontFamily: "var(--font-mono), ui-monospace, monospace",
+                color: m.circuit === "open" ? "var(--line-strong)" : "var(--ink-3)",
                 textDecoration: m.circuit === "open" ? "line-through" : "none",
-                transition: "all 0.3s",
               }}
             >
-              {m.name}: {m.circuit === "open" ? "--" : `${m.vram}MB`}
+              {m.name} {m.circuit === "open" ? "—" : `${m.vram} MB`}
             </span>
           ))}
         </div>
@@ -322,25 +320,25 @@ export default function CircuitBreakerWidget() {
       {/* ---- Event Log ---- */}
       <div
         style={{
-          background: "rgba(0,0,0,0.35)",
+          background: "var(--surface-2)",
           borderRadius: 8,
-          border: "1px solid rgba(255,255,255,0.06)",
-          padding: "0.6rem 0.75rem",
+          border: "1px solid var(--line)",
+          padding: "10px 12px",
           maxHeight: 120,
           overflowY: "auto",
-          fontFamily: "var(--font-mono), monospace",
-          fontSize: "0.68rem",
+          fontFamily: "var(--font-mono), ui-monospace, monospace",
+          fontSize: "0.75rem",
           lineHeight: 1.7,
-          color: "#a1a1aa",
+          color: "#625a4b",
         }}
         className="scrollbar-hide"
       >
         {eventLog.length === 0 ? (
-          <span style={{ color: "#a1a1aa55" }}>Event log &mdash; interact with controls above</span>
+          <span style={{ color: "#746a58" }}>No events yet. Use the controls above.</span>
         ) : (
           eventLog.map((entry, i) => (
-            <div key={`${entry}-${i}`} style={{ opacity: 1 - i * 0.07, animation: i === 0 ? "slideInRight 0.3s ease-out" : undefined }}>
-              <span style={{ color: ACCENT, marginRight: 6 }}>&rsaquo;</span>
+            <div key={`${entry}-${i}`} style={{ opacity: Math.max(0.55, 1 - i * 0.05) }}>
+              <span style={{ color: "#6d5833", marginRight: 8 }}>·</span>
               {entry}
             </div>
           ))
@@ -362,17 +360,16 @@ function ModelCard({ model: m, isRouting }: { model: ModelState; isRouting: bool
   return (
     <div
       style={{
-        background: isFailed ? "rgba(244,63,94,0.06)" : "rgba(255,255,255,0.02)",
-        border: `1px solid ${isFailed ? "rgba(244,63,94,0.25)" : isRouting ? "rgba(244,63,94,0.5)" : "rgba(255,255,255,0.08)"}`,
-        borderRadius: 10,
-        padding: "0.7rem 0.6rem",
+        background: isFailed ? "var(--alert-bg)" : "var(--surface)",
+        border: `1px solid ${isFailed || isRouting ? "rgba(127,50,43,0.25)" : "var(--line)"}`,
+        borderRadius: 8,
+        padding: "12px 10px",
         display: "flex",
         flexDirection: "column",
-        gap: "0.5rem",
-        transition: "all 0.4s ease",
+        gap: 8,
+        transition: "border-color 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms cubic-bezier(0.22, 1, 0.36, 1)",
         position: "relative",
         overflow: "hidden",
-        animation: isRouting ? "pulse-highlight 1.2s ease-out" : undefined,
       }}
     >
       {/* Skipped-route overlay */}
@@ -381,15 +378,15 @@ function ModelCard({ model: m, isRouting }: { model: ModelState; isRouting: bool
           style={{
             position: "absolute",
             inset: 0,
-            background: "rgba(244,63,94,0.08)",
+            background: "rgba(127,50,43,0.07)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
             zIndex: 2,
-            borderRadius: 10,
+            borderRadius: 8,
           }}
         >
-          <span style={{ fontSize: "1.2rem", fontWeight: 800, color: "#f43f5e", opacity: 0.7, fontFamily: "var(--font-mono), monospace", letterSpacing: "0.1em" }}>SKIP</span>
+          <span style={{ fontSize: "0.8125rem", color: "#7f322b", fontFamily: "var(--font-mono), ui-monospace, monospace" }}>Routed around</span>
         </div>
       )}
 
@@ -404,18 +401,16 @@ function ModelCard({ model: m, isRouting }: { model: ModelState; isRouting: bool
               borderRadius: "50%",
               background: statusColor(m.status),
               display: "inline-block",
-              boxShadow: `0 0 6px ${statusColor(m.status)}66`,
-              transition: "all 0.4s",
+              transition: "background-color 140ms cubic-bezier(0.22, 1, 0.36, 1)",
             }}
           />
           <span
             style={{
               fontSize: "0.78rem",
-              fontFamily: "var(--font-mono), monospace",
-              fontWeight: 600,
-              color: isFailed ? "#a1a1aa66" : "#e4e4e7",
+              fontFamily: "var(--font-mono), ui-monospace, monospace",
+              fontWeight: 500,
+              color: isFailed ? "var(--ink-3)" : "var(--ink)",
               textDecoration: isFailed ? "line-through" : "none",
-              transition: "all 0.3s",
             }}
           >
             {m.name}
@@ -424,17 +419,13 @@ function ModelCard({ model: m, isRouting }: { model: ModelState; isRouting: bool
         {/* Circuit badge */}
         <span
           style={{
-            fontSize: "0.58rem",
-            fontFamily: "var(--font-mono), monospace",
-            fontWeight: 700,
-            textTransform: "uppercase",
-            letterSpacing: "0.06em",
-            padding: "0.1rem 0.4rem",
-            borderRadius: 3,
+            fontSize: "0.6875rem",
+            fontFamily: "var(--font-mono), ui-monospace, monospace",
+            padding: "2px 6px",
+            borderRadius: 4,
             color: circuitBadgeColor(m.circuit),
-            border: `1px solid ${circuitBadgeColor(m.circuit)}44`,
-            background: `${circuitBadgeColor(m.circuit)}15`,
-            transition: "all 0.4s",
+            border: "1px solid var(--line)",
+            background: "var(--surface-2)",
           }}
         >
           {m.circuit === "half-open" ? "Half" : m.circuit === "closed" ? "Closed" : "Open"}
@@ -444,7 +435,7 @@ function ModelCard({ model: m, isRouting }: { model: ModelState; isRouting: bool
       {/* Response time + threshold bar */}
       <div style={{ position: "relative", height: 18 }}>
         {/* Track */}
-        <div style={{ position: "absolute", top: 7, left: 0, right: 0, height: 4, borderRadius: 2, background: "rgba(255,255,255,0.06)" }} />
+        <div style={{ position: "absolute", top: 7, left: 0, right: 0, height: 4, borderRadius: 2, background: "rgba(36,33,28,0.05)" }} />
         {/* Response time fill */}
         <div
           style={{
@@ -455,8 +446,7 @@ function ModelCard({ model: m, isRouting }: { model: ModelState; isRouting: bool
             height: 4,
             borderRadius: 2,
             background: statusColor(m.status),
-            transition: "width 0.5s ease, background 0.4s",
-            boxShadow: `0 0 6px ${statusColor(m.status)}44`,
+            transition: "width 400ms cubic-bezier(0.22, 1, 0.36, 1), background-color 400ms cubic-bezier(0.22, 1, 0.36, 1)",
           }}
         />
         {/* Timeout threshold line */}
@@ -467,46 +457,31 @@ function ModelCard({ model: m, isRouting }: { model: ModelState; isRouting: bool
             left: `${thresholdPct}%`,
             width: 1,
             height: 12,
-            background: "#a1a1aa",
-            transition: "left 0.5s ease",
+            background: "var(--ink-3)",
+            transition: "left 400ms cubic-bezier(0.22, 1, 0.36, 1)",
           }}
         />
-        {/* Threshold label */}
-        <span
-          style={{
-            position: "absolute",
-            top: -1,
-            left: `calc(${thresholdPct}% + 3px)`,
-            fontSize: "0.5rem",
-            color: "#a1a1aa88",
-            fontFamily: "var(--font-mono), monospace",
-            transition: "left 0.5s ease",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {m.timeoutThreshold}ms
-        </span>
       </div>
 
       {/* Latency value */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-        <span style={{ fontSize: "0.62rem", color: "#a1a1aa88", fontFamily: "var(--font-mono), monospace" }}>latency</span>
+        <span style={{ fontSize: "0.6875rem", color: "#746a58", fontFamily: "var(--font-mono), ui-monospace, monospace" }}>Latency</span>
         <span
           style={{
             fontSize: "0.82rem",
-            fontFamily: "var(--font-mono), monospace",
-            fontWeight: 700,
-            color: isFailed ? "#a1a1aa44" : statusColor(m.status),
-            transition: "color 0.4s",
+            fontFamily: "var(--font-mono), ui-monospace, monospace",
+            fontWeight: 500,
+            color: isFailed ? "var(--ink-3)" : statusColor(m.status),
+            transition: "color 140ms cubic-bezier(0.22, 1, 0.36, 1)",
           }}
         >
-          {isFailed ? "--" : `${m.responseTime}ms`}
+          {isFailed ? "—" : `${m.responseTime} ms`}
         </span>
       </div>
 
       {/* Failure count */}
       {m.failures > 0 && (
-        <div style={{ fontSize: "0.58rem", fontFamily: "var(--font-mono), monospace", color: "#f43f5e99", textAlign: "right" }}>
+        <div style={{ fontSize: "0.6875rem", fontFamily: "var(--font-mono), ui-monospace, monospace", color: "#7f322b", textAlign: "right" }}>
           {m.failures} failure{m.failures > 1 ? "s" : ""}
         </div>
       )}

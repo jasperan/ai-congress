@@ -4,17 +4,17 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 
 // ── Palette ──────────────────────────────────────────────────────────────────
 const C = {
-  bg: "#12131a",
-  text: "#e4e4e7",
-  muted: "#a1a1aa",
-  border: "rgba(255,255,255,0.08)",
-  accent: "#6366f1",
-  green: "#22c55e",
-  amber: "#f59e0b",
-  rose: "#f43f5e",
-  cyan: "#06b6d4",
-  purple: "#a855f7",
-  sky: "#38bdf8",
+  bg: "#fbf8f1",
+  text: "#24211c",
+  muted: "#746a58",
+  border: "rgba(36,33,28,0.06)",
+  accent: "#af925d",
+  green: "#33643f",
+  amber: "#96692b",
+  rose: "#9a3f36",
+  cyan: "#8c7444",
+  purple: "#6d5833",
+  sky: "#4b4438",
 } as const;
 
 // ── Seeded random ────────────────────────────────────────────────────────────
@@ -45,20 +45,20 @@ const MODES: ModeInfo[] = [
 
 // ── Model data ───────────────────────────────────────────────────────────────
 const MODELS = [
-  { name: "phi3", color: "#38bdf8" },
-  { name: "mistral", color: "#f59e0b" },
-  { name: "llama3", color: "#22c55e" },
-  { name: "qwen", color: "#a855f7" },
-  { name: "gemma", color: "#f43f5e" },
+  { name: "phi3", color: "#24211c" },
+  { name: "mistral", color: "#4b4438" },
+  { name: "llama3", color: "#6d5833" },
+  { name: "qwen", color: "#746a58" },
+  { name: "gemma", color: "#746a58" },
 ];
 
 const TEMPS = [0.3, 0.5, 0.7, 1.0];
 
 const PERSONAS = [
-  { name: "Senator", trait: "Policy-driven", color: "#6366f1" },
-  { name: "Scientist", trait: "Data-focused", color: "#06b6d4" },
-  { name: "Actor", trait: "Persuasive", color: "#f59e0b" },
-  { name: "Engineer", trait: "Pragmatic", color: "#22c55e" },
+  { name: "Senator", trait: "Policy-driven", color: "#24211c" },
+  { name: "Scientist", trait: "Data-focused", color: "#4b4438" },
+  { name: "Actor", trait: "Persuasive", color: "#6d5833" },
+  { name: "Engineer", trait: "Pragmatic", color: "#746a58" },
 ];
 
 const HYBRID_WEIGHTS = [0.92, 0.85, 0.78, 0.55, 0.41];
@@ -146,14 +146,14 @@ export default function SwarmModesWidget() {
       <g key={`node-${label}-${cx}-${cy}`}>
         <rect
           x={cx - 40} y={cy - 18} width={80} height={36} rx={8}
-          fill={dimmed ? "rgba(255,255,255,0.03)" : `${color}18`}
-          stroke={dimmed ? "rgba(255,255,255,0.06)" : color}
+          fill={dimmed ? "rgba(36,33,28,0.03)" : `${color}18`}
+          stroke={dimmed ? "rgba(36,33,28,0.05)" : color}
           strokeWidth={dimmed ? 0.5 : 1}
         />
         <text
           x={cx} y={sub ? cy - 3 : cy + 1} textAnchor="middle"
           dominantBaseline="middle"
-          fill={dimmed ? C.muted : C.text} fontSize={11} fontFamily="monospace"
+          fill={dimmed ? C.muted : C.text} fontSize={11} fontFamily="var(--font-mono), ui-monospace, monospace"
         >
           {label}
         </text>
@@ -161,7 +161,7 @@ export default function SwarmModesWidget() {
           <text
             x={cx} y={cy + 11} textAnchor="middle"
             dominantBaseline="middle"
-            fill={C.muted} fontSize={9} fontFamily="monospace"
+            fill={C.muted} fontSize={9} fontFamily="var(--font-mono), ui-monospace, monospace"
           >
             {sub}
           </text>
@@ -179,13 +179,13 @@ export default function SwarmModesWidget() {
         />
         <text
           x={55} y={svgH / 2 - 4} textAnchor="middle" dominantBaseline="middle"
-          fill={C.text} fontSize={11} fontWeight="bold" fontFamily="monospace"
+          fill={C.text} fontSize={11} fontWeight="500" fontFamily="var(--font-mono), ui-monospace, monospace"
         >
           Query
         </text>
         <text
           x={55} y={svgH / 2 + 10} textAnchor="middle" dominantBaseline="middle"
-          fill={C.muted} fontSize={8} fontFamily="monospace"
+          fill={C.muted} fontSize={8} fontFamily="var(--font-mono), ui-monospace, monospace"
         >
           &quot;Best framework?&quot;
         </text>
@@ -202,7 +202,7 @@ export default function SwarmModesWidget() {
         />
         <text
           x={x} y={svgH / 2 + 1} textAnchor="middle" dominantBaseline="middle"
-          fill={C.text} fontSize={11} fontWeight="bold" fontFamily="monospace"
+          fill={C.text} fontSize={11} fontWeight="500" fontFamily="var(--font-mono), ui-monospace, monospace"
         >
           Vote
         </text>
@@ -220,17 +220,9 @@ export default function SwarmModesWidget() {
           stroke={C.green}
           strokeWidth={glowing ? 2 : 1}
         />
-        {glowing && (
-          <rect
-            x={x - 40} y={svgH / 2 - 18} width={80} height={36} rx={8}
-            fill="none" stroke={C.green} strokeWidth={1}
-            strokeOpacity={0.4}
-            style={{ filter: "blur(4px)" }}
-          />
-        )}
         <text
           x={x} y={svgH / 2 + 1} textAnchor="middle" dominantBaseline="middle"
-          fill={C.green} fontSize={11} fontWeight="bold" fontFamily="monospace"
+          fill={C.green} fontSize={11} fontWeight="500" fontFamily="var(--font-mono), ui-monospace, monospace"
         >
           {showResult ? "Winner!" : "Result"}
         </text>
@@ -268,7 +260,7 @@ export default function SwarmModesWidget() {
     const spacing = svgH / (MODELS.length + 1);
 
     return (
-      <g className="animate-slide-in">
+      <g>
         {drawQueryNode()}
         {MODELS.map((m, i) => {
           const my = spacing * (i + 1);
@@ -295,7 +287,7 @@ export default function SwarmModesWidget() {
     const spacing = svgH / (TEMPS.length + 1);
 
     return (
-      <g className="animate-slide-in">
+      <g>
         {drawQueryNode()}
         {TEMPS.map((t, i) => {
           const my = spacing * (i + 1);
@@ -322,7 +314,7 @@ export default function SwarmModesWidget() {
     const spacing = svgH / (MODELS.length + 1);
 
     return (
-      <g className="animate-slide-in">
+      <g>
         {drawQueryNode()}
         {MODELS.map((m, i) => {
           const my = spacing * (i + 1);
@@ -335,17 +327,17 @@ export default function SwarmModesWidget() {
               {/* Weight bar */}
               <rect
                 x={modelX + 46} y={my - 5} width={40} height={10} rx={3}
-                fill="rgba(255,255,255,0.05)" stroke={C.border}
+                fill="rgba(36,33,28,0.04)" stroke={C.border}
               />
               <rect
                 x={modelX + 46} y={my - 5}
                 width={40 * weight} height={10} rx={3}
-                fill={selected ? m.color : "rgba(255,255,255,0.08)"}
+                fill={selected ? m.color : "rgba(36,33,28,0.06)"}
                 opacity={selected ? 0.7 : 0.2}
               />
               <text
                 x={modelX + 92} y={my + 1} dominantBaseline="middle"
-                fill={selected ? C.text : C.muted} fontSize={8} fontFamily="monospace"
+                fill={selected ? C.text : C.muted} fontSize={8} fontFamily="var(--font-mono), ui-monospace, monospace"
               >
                 {(weight * 100).toFixed(0)}%
               </text>
@@ -379,7 +371,7 @@ export default function SwarmModesWidget() {
     const spacing = svgH / (PERSONAS.length + 1);
 
     return (
-      <g className="animate-slide-in">
+      <g>
         {drawQueryNode()}
         {PERSONAS.map((p, i) => {
           const my = spacing * (i + 1);
@@ -393,7 +385,7 @@ export default function SwarmModesWidget() {
               />
               <text
                 x={agentX - 56} y={my + 1} textAnchor="middle" dominantBaseline="middle"
-                fill={p.color} fontSize={10} fontFamily="monospace" fontWeight="bold"
+                fill={p.color} fontSize={10} fontFamily="var(--font-mono), ui-monospace, monospace" fontWeight="500"
               >
                 {p.name[0]}
               </text>
@@ -404,13 +396,13 @@ export default function SwarmModesWidget() {
               />
               <text
                 x={agentX + 8} y={my - 4} textAnchor="middle" dominantBaseline="middle"
-                fill={C.text} fontSize={10} fontFamily="monospace"
+                fill={C.text} fontSize={10} fontFamily="var(--font-mono), ui-monospace, monospace"
               >
                 {p.name}
               </text>
               <text
                 x={agentX + 8} y={my + 10} textAnchor="middle" dominantBaseline="middle"
-                fill={C.muted} fontSize={8} fontFamily="monospace"
+                fill={C.muted} fontSize={8} fontFamily="var(--font-mono), ui-monospace, monospace"
               >
                 {p.trait}
               </text>
@@ -457,7 +449,7 @@ export default function SwarmModesWidget() {
         <g key={`stream-${idx}`}>
           <rect
             x={streamX - barW / 2} y={y - 4} width={barW} height={8} rx={4}
-            fill="rgba(255,255,255,0.04)" stroke={C.border}
+            fill="rgba(36,33,28,0.035)" stroke={C.border}
           />
           {/* Progress fill */}
           {running && (
@@ -473,7 +465,7 @@ export default function SwarmModesWidget() {
     }
 
     return (
-      <g className="animate-slide-in">
+      <g>
         {drawQueryNode()}
         {models.map((m, i) => {
           const my = spacing * (i + 1);
@@ -492,7 +484,7 @@ export default function SwarmModesWidget() {
           <g>
             <text
               x={voteX} y={svgH / 2 - 30} textAnchor="middle"
-              fill={C.muted} fontSize={8} fontFamily="monospace"
+              fill={C.muted} fontSize={8} fontFamily="var(--font-mono), ui-monospace, monospace"
             >
               Live Tally
             </text>
@@ -502,7 +494,7 @@ export default function SwarmModesWidget() {
                 <text
                   key={`vote-${m.name}`}
                   x={voteX + 42} y={svgH / 2 - 16 + i * 13} textAnchor="start"
-                  fill={m.color} fontSize={8} fontFamily="monospace"
+                  fill={m.color} fontSize={8} fontFamily="var(--font-mono), ui-monospace, monospace"
                   opacity={Math.min((progress - 0.4) * 3, 1)}
                 >
                   {m.name}: {voteVal}%
@@ -528,19 +520,19 @@ export default function SwarmModesWidget() {
 
   // ── Result text ────────────────────────────────────────────────────────
   const resultTexts: Record<Mode, string> = {
-    "multi-model": "phi3, mistral, llama3, qwen, gemma voted -- llama3 wins (3/5 votes)",
-    "multi-request": "4 runs at varied temps -- temp=0.7 consensus wins",
-    "hybrid": "Top 3 by weight (phi3 92%, mistral 85%, llama3 78%) -- phi3 wins",
-    "personality": "Senator, Scientist, Actor, Engineer debated -- Scientist wins",
-    "streaming": "Real-time tally complete -- phi3 leads with 38% confidence",
+    "multi-model": "Five models voted, llama3 carries it with 3 of 5",
+    "multi-request": "Four runs at varied temperatures, temp=0.7 forms the consensus",
+    "hybrid": "Top three by weight (phi3 92%, mistral 85%, llama3 78%), phi3 carries it",
+    "personality": "Senator, Scientist, Actor and Engineer debated, Scientist carries it",
+    "streaming": "Live tally complete, phi3 leads at 38% confidence",
   };
 
   // ── Render ─────────────────────────────────────────────────────────────
   const activeMode = MODES.find((m) => m.key === mode)!;
 
   return (
-    <div className="widget-container ch1">
-      <div className="widget-label">Interactive &middot; Swarm Modes</div>
+    <div className="widget-container">
+      <div className="widget-label">Swarm modes</div>
 
       {/* Mode buttons */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 16 }}>
@@ -549,7 +541,7 @@ export default function SwarmModesWidget() {
             key={m.key}
             className={`btn-mono${mode === m.key ? " active" : ""}`}
             onClick={() => handleModeChange(m.key)}
-            style={{ fontSize: 12, padding: "5px 12px", cursor: running ? "not-allowed" : "pointer" }}
+            style={{ cursor: running ? "not-allowed" : "pointer" }}
           >
             {m.label}
           </button>
@@ -558,9 +550,8 @@ export default function SwarmModesWidget() {
 
       {/* Mode description */}
       <div
-        className="animate-slide-in"
         key={mode}
-        style={{ color: C.muted, fontSize: 13, marginBottom: 12, fontFamily: "monospace" }}
+        style={{ color: C.muted, fontSize: 13, marginBottom: 12, fontFamily: "var(--font-mono), ui-monospace, monospace" }}
       >
         {activeMode.short}
       </div>
@@ -569,23 +560,19 @@ export default function SwarmModesWidget() {
       <div style={{ minHeight: 320 }}>
         {mounted && (
           <svg
+            data-diagram
             viewBox={`0 0 ${svgW} ${svgH}`}
             width="100%"
             style={{
-              maxWidth: svgW,
+              maxWidth: 680,
+              margin: "0 auto",
+              display: "block",
               height: "auto",
-              background: `linear-gradient(135deg, ${C.bg}, #1a1b26)`,
-              borderRadius: 10,
+              background: C.bg,
+              borderRadius: 8,
               border: `1px solid ${C.border}`,
             }}
           >
-            {/* Grid pattern for depth */}
-            <defs>
-              <pattern id="sw-grid" width="20" height="20" patternUnits="userSpaceOnUse">
-                <path d="M 20 0 L 0 0 0 20" fill="none" stroke="rgba(255,255,255,0.02)" strokeWidth="0.5" />
-              </pattern>
-            </defs>
-            <rect width={svgW} height={svgH} fill="url(#sw-grid)" />
             {diagramMap[mode]()}
           </svg>
         )}
@@ -595,7 +582,7 @@ export default function SwarmModesWidget() {
           <div
             style={{
               height: 3,
-              background: "rgba(255,255,255,0.05)",
+              background: "rgba(36,33,28,0.04)",
               borderRadius: 2,
               marginTop: 8,
               overflow: "hidden",
@@ -605,7 +592,7 @@ export default function SwarmModesWidget() {
               style={{
                 height: "100%",
                 width: `${progress * 100}%`,
-                background: `linear-gradient(90deg, ${C.accent}, ${C.green})`,
+                background: C.accent,
                 borderRadius: 2,
                 transition: "width 0.05s linear",
               }}
@@ -616,7 +603,6 @@ export default function SwarmModesWidget() {
         {/* Result card */}
         {showResult && (
           <div
-            className="animate-slide-in"
             style={{
               marginTop: 12,
               padding: "10px 14px",
@@ -624,7 +610,7 @@ export default function SwarmModesWidget() {
               border: `1px solid ${C.green}40`,
               borderRadius: 8,
               fontSize: 12,
-              fontFamily: "monospace",
+              fontFamily: "var(--font-mono), ui-monospace, monospace",
               color: C.green,
             }}
           >
@@ -639,17 +625,12 @@ export default function SwarmModesWidget() {
           className={`btn-mono${running ? " active" : ""}`}
           onClick={runQuery}
           disabled={running}
-          style={{
-            fontSize: 13,
-            padding: "7px 20px",
-            cursor: running ? "not-allowed" : "pointer",
-            opacity: running ? 0.6 : 1,
-          }}
+          style={{ cursor: running ? "not-allowed" : "pointer", opacity: running ? 0.6 : 1 }}
         >
           {running ? "Running..." : "Run Query"}
         </button>
         {running && (
-          <span style={{ color: C.muted, fontSize: 11, fontFamily: "monospace" }}>
+          <span style={{ color: C.muted, fontSize: 11, fontFamily: "var(--font-mono), ui-monospace, monospace" }}>
             {Math.round(progress * 100)}% complete
           </span>
         )}

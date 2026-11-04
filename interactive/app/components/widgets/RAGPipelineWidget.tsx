@@ -26,7 +26,7 @@ const SAMPLE_DOC =
   "LLaMA, collecting responses that are ranked by a voting engine using " +
   "confidence-based ensemble methods.";
 
-const CC = ["#facc15", "#38bdf8", "#4ade80", "#f472b6", "#a78bfa"];
+const CC = ["#24211c", "#4b4438", "#6d5833", "#746a58", "#a89c83"];
 
 const CHUNKS = [
   { text: "AI Congress uses a multi-agent architecture where autonomous LLM agents collaborate through structured debate and weighted voting", c: CC[0] },
@@ -82,9 +82,8 @@ const QUERIES: Record<string, QData> = {
 const Q_OPTS = Object.keys(QUERIES);
 
 const mono = { fontFamily: "var(--font-mono)" } as const;
-const labelS = { ...mono, fontSize: "0.72rem", color: "#a1a1aa", marginBottom: 8 } as const;
-const panelBg = { background: "rgba(0,0,0,0.3)", borderRadius: 8, border: "1px solid rgba(255,255,255,0.06)" } as const;
-const slideIn = (i: number) => ({ animation: `slideInRight 0.3s ease-out ${i * 0.08}s both` });
+const labelS = { ...mono, fontSize: "0.75rem", color: "#746a58", marginBottom: 8 } as const;
+const panelBg = { background: "var(--surface-2)", borderRadius: 8, border: "1px solid var(--line)" } as const;
 
 function useTypewriter(text: string, speed: number, active: boolean) {
   const [out, setOut] = useState("");
@@ -160,9 +159,9 @@ export default function RAGPipelineWidget() {
       const m = part.match(/^\[(\d)\]$/);
       if (m) {
         const idx = +m[1] - 1;
-        const col = q.m[idx] !== undefined ? CHUNKS[q.m[idx]].c : "#a1a1aa";
+        const col = q.m[idx] !== undefined ? CHUNKS[q.m[idx]].c : "#746a58";
         return (
-          <span key={i} style={{ color: col, fontWeight: 700, fontSize: "0.72rem", verticalAlign: "super", cursor: "pointer" }} title={`Chunk ${q.m[idx]}`}>
+          <span key={i} style={{ color: col, fontWeight: 500, fontSize: "0.75rem", verticalAlign: "super", cursor: "pointer" }} title={`Chunk ${q.m[idx]}`}>
             {part}
           </span>
         );
@@ -183,17 +182,17 @@ export default function RAGPipelineWidget() {
   /* ---------------------------------------------------------------- */
 
   const detail = (k: StageKey) => {
-    const fade = { animation: "fadeIn 0.4s ease-out" } as const;
+    const fade = {} as const;
 
     switch (k) {
       case "document":
         return (
           <div style={fade}>
             <div style={labelS}>Parsed document (PDF / DOCX / MD)</div>
-            <div style={{ ...panelBg, background: "rgba(0,0,0,0.4)", padding: "0.75rem", ...mono, fontSize: "0.8rem", lineHeight: 1.7, color: "#b4b4bc" }}>
+            <div style={{ ...panelBg, padding: "12px 16px", ...mono, fontSize: "0.8125rem", lineHeight: 1.7, color: "#625a4b" }}>
               {SAMPLE_DOC}
             </div>
-            <div style={{ marginTop: 8, fontSize: "0.7rem", color: "#a1a1aa" }}>
+            <div style={{ marginTop: 8, fontSize: "0.75rem", color: "#746a58" }}>
               {SAMPLE_DOC.split(" ").length} words | ~{Math.ceil(SAMPLE_DOC.length / 4)} tokens
             </div>
           </div>
@@ -205,17 +204,17 @@ export default function RAGPipelineWidget() {
             <div style={labelS}>Chunked (512 tokens, 50 token overlap)</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {CHUNKS.map((ch, i) => (
-                <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: 8, ...slideIn(i) }}>
-                  <span style={{ flexShrink: 0, width: 20, height: 20, borderRadius: 4, background: ch.c, opacity: 0.8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.6rem", fontWeight: 700, color: "#000" }}>
+                <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: 8,  }}>
+                  <span style={{ flexShrink: 0, width: 20, height: 20, borderRadius: 4, background: ch.c, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.6875rem", color: "var(--surface)", fontFamily: "var(--font-mono), ui-monospace, monospace" }}>
                     {i}
                   </span>
-                  <span style={{ fontSize: "0.75rem", color: "#b4b4bc", borderLeft: `2px solid ${ch.c}`, paddingLeft: 8, lineHeight: 1.5 }}>
+                  <span style={{ fontSize: "0.75rem", color: "#625a4b", borderLeft: `2px solid ${ch.c}`, paddingLeft: 8, lineHeight: 1.5 }}>
                     {ch.text}
                   </span>
                 </div>
               ))}
             </div>
-            <div style={{ marginTop: 10, fontSize: "0.68rem", color: "#a1a1aa", fontStyle: "italic" }}>
+            <div style={{ marginTop: 10, fontSize: "0.75rem", color: "#746a58" }}>
               Overlapping regions shown where chunks share tokens
             </div>
           </div>
@@ -227,9 +226,9 @@ export default function RAGPipelineWidget() {
             <div style={labelS}>sentence-transformers embedding (768-dim, first 8 shown)</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
               {EMB.map((v, i) => (
-                <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, ...slideIn(i) }}>
-                  <span style={{ flexShrink: 0, width: 8, height: 8, borderRadius: 2, background: CC[i], opacity: 0.8 }} />
-                  <span style={{ ...mono, fontSize: "0.72rem", color: "#8a8a96" }}>
+                <div key={i} style={{ display: "flex", alignItems: "center", gap: 8,  }}>
+                  <span style={{ flexShrink: 0, width: 8, height: 8, borderRadius: 2, background: CC[i] }} />
+                  <span style={{ ...mono, fontSize: "0.75rem", color: "#625a4b" }}>
                     [{v.map((n) => n.toFixed(2)).join(", ")}, ...]
                   </span>
                 </div>
@@ -258,15 +257,12 @@ export default function RAGPipelineWidget() {
                       height: 10,
                       borderRadius: "50%",
                       background: CC[i],
-                      opacity: 0.85,
                       transform: "translate(-50%,-50%)",
-                      animation: `fadeIn 0.3s ease-out ${i * 0.1}s both`,
-                      boxShadow: `0 0 6px ${CC[i]}44`,
                     }}
                   />
                 );
               })}
-              <div style={{ position: "absolute", bottom: 6, right: 10, ...mono, fontSize: "0.62rem", color: "#555" }}>
+              <div style={{ position: "absolute", bottom: 8, right: 12, ...mono, fontSize: "0.6875rem", color: "#746a58" }}>
                 5 vectors stored
               </div>
             </div>
@@ -277,11 +273,11 @@ export default function RAGPipelineWidget() {
         return (
           <div style={fade}>
             <div style={labelS}>Similarity search: top-3 nearest chunks</div>
-            <div style={{ ...panelBg, padding: "0.6rem 0.75rem", border: "1px solid rgba(251,146,60,0.2)", marginBottom: 8 }}>
-              <div style={{ ...mono, fontSize: "0.68rem", color: "#fb923c", marginBottom: 4 }}>
+            <div style={{ ...panelBg, padding: "10px 12px", marginBottom: 8 }}>
+              <div style={{ ...mono, fontSize: "0.6875rem", color: "#746a58", marginBottom: 4 }}>
                 Query vector
               </div>
-              <div style={{ ...mono, fontSize: "0.72rem", color: "#8a8a96" }}>
+              <div style={{ ...mono, fontSize: "0.75rem", color: "#625a4b" }}>
                 [{q.qv.map((n) => n.toFixed(2)).join(", ")}, ...]
               </div>
             </div>
@@ -293,20 +289,20 @@ export default function RAGPipelineWidget() {
                     display: "flex",
                     alignItems: "center",
                     gap: 8,
-                    padding: "0.4rem 0.6rem",
+                    padding: "8px 12px",
                     borderRadius: 6,
-                    background: "rgba(255,255,255,0.02)",
+                    background: "var(--surface)",
                     border: `1px solid ${CHUNKS[ci].c}33`,
-                    ...slideIn(rank),
+                    
                   }}
                 >
-                  <span style={{ flexShrink: 0, width: 18, height: 18, borderRadius: 4, background: CHUNKS[ci].c, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.58rem", fontWeight: 700, color: "#000" }}>
+                  <span style={{ flexShrink: 0, width: 18, height: 18, borderRadius: 4, background: CHUNKS[ci].c, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.6875rem", color: "var(--surface)", fontFamily: "var(--font-mono), ui-monospace, monospace" }}>
                     {ci}
                   </span>
-                  <span style={{ flex: 1, fontSize: "0.72rem", color: "#b4b4bc", lineHeight: 1.4 }}>
+                  <span style={{ flex: 1, fontSize: "0.75rem", color: "#625a4b", lineHeight: 1.45 }}>
                     {CHUNKS[ci].text.slice(0, 70)}...
                   </span>
-                  <span style={{ flexShrink: 0, ...mono, fontSize: "0.68rem", color: q.d[rank] < 0.1 ? "#4ade80" : "#a1a1aa" }}>
+                  <span style={{ flexShrink: 0, ...mono, fontSize: "0.6875rem", color: q.d[rank] < 0.1 ? "var(--ok)" : "var(--ink-3)" }}>
                     d={q.d[rank].toFixed(3)}
                   </span>
                 </div>
@@ -319,11 +315,11 @@ export default function RAGPipelineWidget() {
         return (
           <div style={fade}>
             <div style={labelS}>LLM generation with retrieved context</div>
-            <div style={{ ...panelBg, padding: "0.6rem 0.75rem", marginBottom: 10 }}>
-              <div style={{ ...mono, fontSize: "0.65rem", color: "#555", marginBottom: 4 }}>
-                PROMPT CONTEXT
+            <div style={{ ...panelBg, padding: "10px 12px", marginBottom: 10 }}>
+              <div style={{ ...mono, fontSize: "0.6875rem", color: "#746a58", marginBottom: 4 }}>
+                Prompt context
               </div>
-              <div style={{ ...mono, fontSize: "0.7rem", color: "#666", lineHeight: 1.5 }}>
+              <div style={{ ...mono, fontSize: "0.75rem", color: "#625a4b", lineHeight: 1.5 }}>
                 Given the following context chunks, answer the question.
                 <br />
                 [Chunk {q.m[0]}] [Chunk {q.m[1]}] [Chunk {q.m[2]}]
@@ -331,7 +327,7 @@ export default function RAGPipelineWidget() {
                 Question: {query}
               </div>
             </div>
-            <div style={{ fontSize: "0.82rem", color: "#e4e4e7", lineHeight: 1.75, minHeight: 60 }}>
+            <div style={{ fontSize: "0.875rem", color: "#24211c", lineHeight: 1.75, minHeight: 60 }}>
               {genDone ? (
                 cited(q.a)
               ) : (
@@ -342,13 +338,13 @@ export default function RAGPipelineWidget() {
               )}
             </div>
             {genDone && (
-              <div style={{ marginTop: 12, padding: "0.5rem 0.65rem", background: "rgba(0,0,0,0.25)", borderRadius: 6, border: "1px solid rgba(255,255,255,0.05)", ...mono, fontSize: "0.68rem", color: "#777", animation: "fadeIn 0.5s ease-out" }}>
-                <div style={{ fontWeight: 600, color: "#a1a1aa", marginBottom: 4 }}>
-                  Source Attribution
+              <div style={{ marginTop: 12, padding: "8px 12px", background: "var(--surface)", borderRadius: 6, border: "1px solid var(--line)", ...mono, fontSize: "0.6875rem", color: "#625a4b" }}>
+                <div style={{ color: "#746a58", marginBottom: 4 }}>
+                  Source attribution
                 </div>
                 {q.m.map((ci, i) => (
                   <div key={i} style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 3 }}>
-                    <span style={{ color: CHUNKS[ci].c, fontWeight: 700 }}>[{i + 1}]</span>
+                    <span style={{ color: CHUNKS[ci].c, fontWeight: 500 }}>[{i + 1}]</span>
                     <span>Chunk {ci}: {CHUNKS[ci].text.slice(0, 55)}...</span>
                   </div>
                 ))}
@@ -365,7 +361,7 @@ export default function RAGPipelineWidget() {
   /* Arrow connector between stage boxes */
   const Arrow = () => (
     <svg width="24" height="16" viewBox="0 0 24 16" style={{ flexShrink: 0, opacity: 0.3 }}>
-      <path d="M0 8 L18 8 M14 3 L20 8 L14 13" stroke="#a1a1aa" strokeWidth="1.5" fill="none" />
+      <path d="M0 8 L18 8 M14 3 L20 8 L14 13" stroke="#746a58" strokeWidth="1.5" fill="none" />
     </svg>
   );
 
@@ -374,12 +370,12 @@ export default function RAGPipelineWidget() {
   /* ---------------------------------------------------------------- */
 
   return (
-    <div className="widget-container ch6">
-      <div className="widget-label">Interactive &middot; RAG Pipeline</div>
+    <div className="widget-container">
+      <div className="widget-label">Retrieval pipeline</div>
 
       {/* Query selector */}
       <div style={{ marginBottom: 16 }}>
-        <div style={{ ...mono, fontSize: "0.72rem", color: "#a1a1aa", marginBottom: 6 }}>
+        <div style={{ ...mono, fontSize: "0.75rem", color: "#746a58", marginBottom: 8 }}>
           Query
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -388,7 +384,7 @@ export default function RAGPipelineWidget() {
               key={o}
               className={`btn-mono${query === o ? " active" : ""}`}
               disabled={running}
-              style={{ opacity: running && query !== o ? 0.4 : 1 }}
+              style={{ opacity: running && query !== o ? 0.55 : 1 }}
               onClick={() => {
                 if (!running) { setQuery(o); reset(); }
               }}
@@ -412,29 +408,27 @@ export default function RAGPipelineWidget() {
                 if (completed.has(s.key) || activeStage === s.key)
                   setFrozen((p) => (p === s.key ? null : s.key));
               }}
-              style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, padding: "0.55rem 0.7rem", minWidth: 72, position: "relative" }}
+              style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, padding: "10px 12px", minWidth: 84, minHeight: 64, position: "relative" }}
             >
               <span
                 style={{
                   ...mono,
-                  fontSize: "0.68rem",
-                  fontWeight: 700,
-                  letterSpacing: "0.05em",
-                  color: activeStage === s.key || frozen === s.key ? "#fb923c" : completed.has(s.key) ? "#4ade80" : "#555",
+                  fontSize: "0.6875rem",
+                  color: activeStage === s.key || frozen === s.key ? "var(--brass-deep)" : completed.has(s.key) ? "var(--ok)" : "var(--ink-3)",
                 }}
               >
                 {s.icon}
               </span>
               <span
                 style={{
-                  fontSize: "0.7rem",
-                  color: activeStage === s.key || frozen === s.key ? "#e4e4e7" : completed.has(s.key) ? "#a1a1aa" : "#666",
+                  fontSize: "0.75rem",
+                  color: activeStage === s.key || frozen === s.key ? "var(--ink)" : completed.has(s.key) ? "var(--ink-2)" : "var(--ink-3)",
                 }}
               >
                 {s.label}
               </span>
               {frozen === s.key && (
-                <span style={{ position: "absolute", top: -5, right: -5, width: 14, height: 14, borderRadius: "50%", background: "#fb923c", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.52rem", color: "#000", fontWeight: 700 }}>
+                <span style={{ position: "absolute", top: -6, right: -6, width: 16, height: 16, borderRadius: "50%", background: "var(--brass-deep)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.6875rem", color: "var(--surface)" }}>
                   i
                 </span>
               )}
@@ -447,16 +441,16 @@ export default function RAGPipelineWidget() {
       {/* Controls */}
       <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 16 }}>
         <button className="btn-mono" onClick={runPipeline} disabled={running}>
-          {running ? "Running..." : "Run Pipeline"}
+          {running ? "Running" : "Run pipeline"}
         </button>
         {(completed.size > 0 || running) && (
           <button className="btn-mono" onClick={reset}>Reset</button>
         )}
         {frozen && (
-          <span style={{ ...mono, fontSize: "0.7rem", color: "#fb923c", display: "flex", alignItems: "center", gap: 4 }}>
-            Inspecting: {frozen}
-            <button className="btn-mono" style={{ padding: "0.2rem 0.5rem", fontSize: "0.65rem" }} onClick={() => setFrozen(null)}>
-              dismiss
+          <span style={{ ...mono, fontSize: "0.75rem", color: "#746a58", display: "flex", alignItems: "center", gap: 8 }}>
+            Inspecting {frozen}
+            <button className="btn-mono" style={{ height: 26, padding: "0 8px" }} onClick={() => setFrozen(null)}>
+              Close
             </button>
           </span>
         )}
@@ -464,14 +458,14 @@ export default function RAGPipelineWidget() {
 
       {/* Progress bar */}
       {running && (
-        <div style={{ height: 2, background: "rgba(255,255,255,0.06)", borderRadius: 1, marginBottom: 16, overflow: "hidden" }}>
+        <div style={{ height: 2, background: "rgba(36,33,28,0.05)", borderRadius: 1, marginBottom: 16, overflow: "hidden" }}>
           <div
             style={{
               height: "100%",
-              background: "linear-gradient(90deg, #facc15, #fb923c)",
+              background: "var(--brass)",
               borderRadius: 1,
               width: `${((completed.size + (activeStage ? 0.5 : 0)) / STAGES.length) * 100}%`,
-              transition: "width 0.4s ease-out",
+              transition: "width 400ms cubic-bezier(0.22, 1, 0.36, 1)",
             }}
           />
         </div>
@@ -479,8 +473,8 @@ export default function RAGPipelineWidget() {
 
       {/* Stage detail panel */}
       {inspect && stageReady[inspect] && (
-        <div style={{ background: "rgba(0,0,0,0.2)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 10, padding: "1rem", marginBottom: 12 }}>
-          <div style={{ ...mono, fontSize: "0.68rem", color: "#fb923c", marginBottom: 10, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+        <div style={{ background: "var(--surface-2)", border: "1px solid var(--line)", borderRadius: 10, padding: 16, marginBottom: 12 }}>
+          <div style={{ ...mono, fontSize: "0.6875rem", color: "#746a58", marginBottom: 12 }}>
             Stage {STAGES.findIndex((s) => s.key === inspect) + 1} / {STAGES.length} &mdash;{" "}
             {STAGES.find((s) => s.key === inspect)?.label}
           </div>
@@ -490,31 +484,30 @@ export default function RAGPipelineWidget() {
 
       {/* Idle hint */}
       {!running && completed.size === 0 && (
-        <div style={{ textAlign: "center", padding: "2rem 1rem", color: "#555", ...mono, fontSize: "0.8rem" }}>
-          Select a query above, then click{" "}
-          <span style={{ color: "#a1a1aa" }}>Run Pipeline</span> to watch RAG in action.
+        <div style={{ textAlign: "center", padding: "32px 16px", color: "#625a4b", ...mono, fontSize: "0.8125rem" }}>
+          Pick a query above, then run the pipeline to watch retrieval work.
           <br />
-          <span style={{ fontSize: "0.7rem", color: "#444", marginTop: 4, display: "inline-block" }}>
-            Click any completed stage to inspect its intermediate output.
+          <span style={{ fontSize: "0.75rem", color: "#746a58", marginTop: 6, display: "inline-block" }}>
+            Any completed stage can be inspected for its intermediate output.
           </span>
         </div>
       )}
 
       {/* Completed summary */}
       {!running && completed.size === STAGES.length && !frozen && (
-        <div style={{ background: "rgba(74,222,128,0.04)", border: "1px solid rgba(74,222,128,0.15)", borderRadius: 8, padding: "0.75rem 1rem", animation: "fadeIn 0.6s ease-out" }}>
-          <div style={{ ...mono, fontSize: "0.72rem", color: "#4ade80", marginBottom: 8, fontWeight: 600 }}>
-            Pipeline Complete
+        <div style={{ background: "var(--ok-bg)", border: "1px solid rgba(51,100,63,0.20)", borderRadius: 8, padding: "12px 16px" }}>
+          <div style={{ ...mono, fontSize: "0.75rem", color: "#33643f", marginBottom: 8 }}>
+            Pipeline complete
           </div>
-          <div style={{ fontSize: "0.78rem", color: "#b4b4bc", lineHeight: 1.7 }}>
+          <div style={{ fontSize: "0.8125rem", color: "#625a4b", lineHeight: 1.7 }}>
             {cited(q.a)}
           </div>
-          <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 6, ...mono, fontSize: "0.68rem" }}>
+          <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 6, ...mono, fontSize: "0.6875rem" }}>
             {q.m.map((ci, i) => (
               <span
                 key={i}
                 style={{
-                  padding: "0.15rem 0.45rem",
+                  padding: "2px 8px",
                   borderRadius: 4,
                   background: `${CHUNKS[ci].c}18`,
                   border: `1px solid ${CHUNKS[ci].c}33`,

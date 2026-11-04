@@ -42,19 +42,19 @@ interface AgentStats {
 /*  Constants                                                         */
 /* ------------------------------------------------------------------ */
 const MSG_COLORS: Record<MsgKind, string> = {
-  task: "#f97316",
-  result: "#4ade80",
-  critique: "#f472b6",
-  approval: "#22d3ee",
+  task: "#6d5833",
+  result: "#33643f",
+  critique: "#7f322b",
+  approval: "#746a58",
 };
 
 const AGENTS: AgentNode[] = [
-  { id: "planner",     label: "Planner",     short: "P",  role: "Decomposes user queries into sub-tasks and dispatches them to workers.", cx: 300, cy: 52,  color: "#f97316" },
-  { id: "worker1",     label: "Worker 1",    short: "W1", role: "Executes sub-task A using tool calls, retrieval, or code generation.",     cx: 120, cy: 160, color: "#38bdf8" },
-  { id: "worker2",     label: "Worker 2",    short: "W2", role: "Executes sub-task B in parallel with Worker 1.",                          cx: 300, cy: 160, color: "#38bdf8" },
-  { id: "critic",      label: "Critic",      short: "Cr", role: "Reviews worker outputs for correctness, completeness, and consistency.",   cx: 480, cy: 160, color: "#f472b6" },
-  { id: "judge",       label: "Judge",       short: "J",  role: "Evaluates revised results and decides if quality bar is met.",             cx: 180, cy: 275, color: "#a78bfa" },
-  { id: "synthesizer", label: "Synthesizer", short: "Sy", role: "Merges approved partial results into a single coherent final answer.",     cx: 420, cy: 275, color: "#4ade80" },
+  { id: "planner",     label: "Planner",     short: "P",  role: "Decomposes user queries into sub-tasks and dispatches them to workers.", cx: 300, cy: 52,  color: "#24211c" },
+  { id: "worker1",     label: "Worker 1",    short: "W1", role: "Executes sub-task A using tool calls, retrieval, or code generation.",     cx: 120, cy: 160, color: "#4b4438" },
+  { id: "worker2",     label: "Worker 2",    short: "W2", role: "Executes sub-task B in parallel with Worker 1.",                          cx: 300, cy: 160, color: "#4b4438" },
+  { id: "critic",      label: "Critic",      short: "Cr", role: "Reviews worker outputs for correctness, completeness, and consistency.",   cx: 480, cy: 160, color: "#7f322b" },
+  { id: "judge",       label: "Judge",       short: "J",  role: "Evaluates revised results and decides if quality bar is met.",             cx: 180, cy: 262, color: "#6d5833" },
+  { id: "synthesizer", label: "Synthesizer", short: "Sy", role: "Merges approved partial results into a single coherent final answer.",     cx: 420, cy: 262, color: "#746a58" },
 ];
 
 const AGENT_MAP = Object.fromEntries(AGENTS.map((a) => [a.id, a])) as Record<AgentId, AgentNode>;
@@ -189,7 +189,7 @@ export default function ACPWidget() {
     if (running) return;
     setRunning(true);
     setMessages([]);
-    setLog([{ ts: 0, text: 'User query: "Summarize AI safety research"', color: "#e4e4e7" }]);
+    setLog([{ ts: 0, text: 'User query: "Summarize AI safety research"', color: "#24211c" }]);
     setPhase("planning");
     setStepIndex(-1);
     setSupervisorRetries(0);
@@ -237,7 +237,7 @@ export default function ACPWidget() {
         key={key}
         x1={from.cx} y1={from.cy}
         x2={to.cx} y2={to.cy}
-        stroke="rgba(255,255,255,0.06)"
+        stroke="rgba(36,33,28,0.05)"
         strokeWidth={1.5}
         strokeDasharray="4 4"
       />
@@ -263,17 +263,17 @@ export default function ACPWidget() {
   const selected = selectedAgent ? AGENT_MAP[selectedAgent] : null;
 
   return (
-    <div className="widget-container ch5">
-      <div className="widget-label">Interactive · Agent Communication Protocol</div>
+    <div className="widget-container">
+      <div className="widget-label">Agent communication</div>
 
       {/* Controls */}
       <div style={{ display: "flex", gap: 8, marginBottom: 12, alignItems: "center", flexWrap: "wrap" }}>
         <button className="btn-mono" onClick={handleSendTask} disabled={running}>
-          {running ? "Running..." : "Send Task"}
+          {running ? "Running" : "Send task"}
         </button>
         <button className="btn-mono" onClick={handleReset}>Reset</button>
-        <span style={{ fontSize: "0.75rem", color: "#a1a1aa", marginLeft: 8 }}>
-          Phase: <span style={{ color: phase === "complete" ? "#4ade80" : "#f9a8d4" }}>{phase}</span>
+        <span style={{ fontSize: "0.75rem", color: "#746a58", marginLeft: 8, fontFamily: "var(--font-mono), ui-monospace, monospace" }}>
+          {phase === "complete" ? "Complete" : "Idle"}
         </span>
       </div>
 
@@ -291,22 +291,22 @@ export default function ACPWidget() {
                   title={step.label}
                   style={{
                     width: 10, height: 10, borderRadius: "50%",
-                    background: done ? MSG_COLORS[step.kind] : "rgba(255,255,255,0.06)",
-                    border: active ? `2px solid ${MSG_COLORS[step.kind]}` : "1px solid rgba(255,255,255,0.1)",
+                    background: done ? MSG_COLORS[step.kind] : "rgba(36,33,28,0.05)",
+                    border: active ? `2px solid ${MSG_COLORS[step.kind]}` : "1px solid rgba(36,33,28,0.07)",
                     transition: "background 0.3s",
                   }}
                 />
                 {i < SEQUENCE.length - 1 && (
                   <div style={{
                     width: 16, height: 1,
-                    background: done ? "rgba(255,255,255,0.15)" : "rgba(255,255,255,0.04)",
+                    background: done ? "rgba(36,33,28,0.10)" : "rgba(36,33,28,0.035)",
                   }} />
                 )}
               </div>
             );
           })}
-          <span style={{ marginLeft: 8, fontSize: "0.62rem", fontFamily: "monospace", color: "#52525b" }}>
-            {stepIndex + 1}/{SEQUENCE.length} steps
+          <span style={{ marginLeft: 8, fontSize: "0.6875rem", fontFamily: "var(--font-mono), ui-monospace, monospace", color: "#746a58" }}>
+            step {stepIndex + 1} of {SEQUENCE.length}
           </span>
         </div>
       )}
@@ -316,15 +316,15 @@ export default function ACPWidget() {
         <div style={{
           display: "flex", gap: 8, alignItems: "center", marginBottom: 10,
           padding: "4px 10px", borderRadius: 6,
-          background: "rgba(244,114,182,0.06)",
-          border: "1px solid rgba(244,114,182,0.15)",
-          fontSize: "0.68rem", fontFamily: "monospace", color: "#f472b6",
+          background: "rgba(127,50,43,0.06)",
+          border: "1px solid rgba(127,50,43,0.15)",
+          fontSize: "0.75rem", fontFamily: "var(--font-mono), ui-monospace, monospace", color: "#7f322b",
         }}>
           <span>Supervisor</span>
-          <span style={{ color: "#a1a1aa" }}>|</span>
-          <span>Retries triggered: {supervisorRetries}</span>
-          <span style={{ color: "#a1a1aa" }}>|</span>
-          <span style={{ color: "#a1a1aa" }}>Backoff: exponential (base 200ms)</span>
+          <span style={{ color: "#c9bfa9" }}>·</span>
+          <span>{supervisorRetries} retries</span>
+          <span style={{ color: "#c9bfa9" }}>·</span>
+          <span style={{ color: "#746a58" }}>exponential backoff, base 200 ms</span>
         </div>
       )}
 
@@ -332,14 +332,15 @@ export default function ACPWidget() {
         {/* SVG Diagram */}
         <div style={{ flex: "1 1 380px", minWidth: 0 }}>
           <svg
+            data-diagram
             viewBox={`0 0 ${svgW} ${svgH}`}
-            style={{ width: "100%", height: "auto", maxHeight: 340, background: "rgba(0,0,0,0.25)", borderRadius: 8, border: "1px solid rgba(255,255,255,0.06)" }}
+            style={{ width: "100%", maxWidth: 720, margin: "0 auto", display: "block", height: "auto", maxHeight: 340, background: "var(--surface-2)", borderRadius: 8, border: "1px solid var(--line)" }}
           >
             {/* Edges */}
             {edges.map(([fId, tId]) => renderEdge(AGENT_MAP[fId], AGENT_MAP[tId], `${fId}-${tId}`))}
 
             {/* Supervisor label */}
-            <text x={svgW / 2} y={svgH - 6} textAnchor="middle" fill="#a1a1aa" fontSize={10} fontFamily="monospace">
+            <text x={svgW / 2} y={svgH - 6} textAnchor="middle" fill="#746a58" fontSize={11} fontFamily="var(--font-mono), ui-monospace, monospace">
               Supervisor / Heartbeat Monitor
             </text>
 
@@ -354,23 +355,19 @@ export default function ACPWidget() {
                   {/* Node bg */}
                   <circle
                     cx={agent.cx} cy={agent.cy} r={24}
-                    fill={isSelected ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.04)"}
+                    fill={isSelected ? "rgba(36,33,28,0.07)" : "rgba(36,33,28,0.035)"}
                     stroke={agent.color}
                     strokeWidth={isSelected ? 2 : 1}
                   />
-                  {/* Short label */}
-                  <text x={agent.cx} y={agent.cy - 4} textAnchor="middle" fill={agent.color} fontSize={13} fontWeight="bold" fontFamily="monospace">
+                  {/* Node label */}
+                  <text x={agent.cx} y={agent.cy + 4} textAnchor="middle" fill={agent.color} fontSize={12} fontWeight="500" fontFamily="var(--font-mono), ui-monospace, monospace">
                     {agent.short}
                   </text>
-                  <text x={agent.cx} y={agent.cy + 10} textAnchor="middle" fill="#a1a1aa" fontSize={8.5} fontFamily="monospace">
+                  <text x={agent.cx} y={agent.cy + 40} textAnchor="middle" fill="#746a58" fontSize={11} fontFamily="var(--font-mono), ui-monospace, monospace">
                     {agent.label}
                   </text>
                   {/* Heartbeat dot */}
-                  <circle cx={agent.cx + 20} cy={agent.cy - 20} r={3} fill={hbOp > 0.3 ? "#4ade80" : "#52525b"}>
-                    {hbOp > 0.3 && (
-                      <animate attributeName="r" values="3;5;3" dur="1.2s" repeatCount="indefinite" />
-                    )}
-                  </circle>
+                  <circle cx={agent.cx + 20} cy={agent.cy - 20} r={hbOp > 0.3 ? 4 : 3} fill={hbOp > 0.3 ? "#33643f" : "#b6ab95"} />
                 </g>
               );
             })}
@@ -384,15 +381,9 @@ export default function ACPWidget() {
               const col = MSG_COLORS[m.kind];
               return (
                 <g key={m.id}>
-                  <circle cx={x} cy={y} r={5} fill={col} opacity={0.9}>
-                    <animate attributeName="r" values="4;6;4" dur="0.6s" repeatCount="indefinite" />
-                  </circle>
-                  <circle cx={x} cy={y} r={10} fill="none" stroke={col} strokeWidth={1} opacity={0.3}>
-                    <animate attributeName="r" values="6;14;6" dur="0.8s" repeatCount="indefinite" />
-                    <animate attributeName="opacity" values="0.4;0;0.4" dur="0.8s" repeatCount="indefinite" />
-                  </circle>
+                  <circle cx={x} cy={y} r={5} fill={col} />
                   {/* Message type label */}
-                  <text x={x} y={y - 10} textAnchor="middle" fill={col} fontSize={8} fontFamily="monospace" opacity={0.85}>
+                  <text x={x} y={y - 10} textAnchor="middle" fill={col} fontSize={10} fontFamily="var(--font-mono), ui-monospace, monospace">
                     {m.kind}
                   </text>
                 </g>
@@ -403,7 +394,7 @@ export default function ACPWidget() {
           {/* Legend */}
           <div style={{ display: "flex", gap: 14, marginTop: 8, flexWrap: "wrap" }}>
             {(Object.entries(MSG_COLORS) as [MsgKind, string][]).map(([kind, col]) => (
-              <span key={kind} style={{ fontSize: "0.68rem", fontFamily: "monospace", color: col, display: "flex", alignItems: "center", gap: 4 }}>
+              <span key={kind} style={{ fontSize: "0.6875rem", fontFamily: "var(--font-mono), ui-monospace, monospace", color: "#625a4b", display: "flex", alignItems: "center", gap: 6 }}>
                 <span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: col }} />
                 {kind}
               </span>
@@ -415,8 +406,8 @@ export default function ACPWidget() {
         <div style={{ flex: "0 0 220px", display: "flex", flexDirection: "column", gap: 10, minWidth: 200 }}>
           {/* Agent detail card */}
           <div style={{
-            background: "rgba(255,255,255,0.03)",
-            border: "1px solid rgba(255,255,255,0.08)",
+            background: "var(--surface-2)",
+            border: "1px solid var(--line)",
             borderRadius: 8,
             padding: "10px 12px",
             minHeight: 90,
@@ -425,59 +416,57 @@ export default function ACPWidget() {
               const stats = agentStats[selected.id];
               return (
                 <>
-                  <div style={{ fontSize: "0.82rem", fontWeight: 600, color: selected.color, fontFamily: "monospace", marginBottom: 4 }}>
+                  <div style={{ fontSize: "0.8125rem", color: "#24211c", fontFamily: "var(--font-mono), ui-monospace, monospace", marginBottom: 4 }}>
                     {selected.label}
                   </div>
-                  <div style={{ fontSize: "0.72rem", color: "#a1a1aa", lineHeight: 1.5 }}>
+                  <div style={{ fontSize: "0.75rem", color: "#625a4b", lineHeight: 1.5 }}>
                     {selected.role}
                   </div>
-                  <div style={{ marginTop: 6, fontSize: "0.68rem", color: "#52525b", fontFamily: "monospace" }}>
-                    Status: {running ? "active" : "idle"} | Heartbeat: OK
+                  <div style={{ marginTop: 6, fontSize: "0.6875rem", color: "#746a58", fontFamily: "var(--font-mono), ui-monospace, monospace" }}>
+                    {running ? "Active" : "Idle"} · heartbeat OK
                   </div>
-                  <div style={{ marginTop: 4, display: "flex", gap: 10, fontSize: "0.65rem", fontFamily: "monospace" }}>
-                    <span style={{ color: "#f97316" }}>Sent: {stats.sent}</span>
-                    <span style={{ color: "#4ade80" }}>Recv: {stats.received}</span>
-                    {stats.retries > 0 && (
-                      <span style={{ color: "#f472b6" }}>Retries: {stats.retries}</span>
-                    )}
+                  <div style={{ marginTop: 4, display: "flex", gap: 12, fontSize: "0.6875rem", fontFamily: "var(--font-mono), ui-monospace, monospace", color: "#746a58" }}>
+                    <span>Sent {stats.sent}</span>
+                    <span>Received {stats.received}</span>
+                    {stats.retries > 0 && <span style={{ color: "#7f322b" }}>Retries {stats.retries}</span>}
                   </div>
                 </>
               );
             })() : (
-              <div style={{ fontSize: "0.72rem", color: "#52525b", fontFamily: "monospace" }}>
-                Click an agent node to inspect its role and status.
+              <div style={{ fontSize: "0.75rem", color: "#746a58", fontFamily: "var(--font-mono), ui-monospace, monospace", lineHeight: 1.5 }}>
+                Select an agent to see its role and status.
               </div>
             )}
           </div>
 
           {/* Message log */}
           <div style={{
-            background: "rgba(0,0,0,0.25)",
-            border: "1px solid rgba(255,255,255,0.06)",
+            background: "var(--surface-2)",
+            border: "1px solid var(--line)",
             borderRadius: 8,
-            padding: "8px 10px",
+            padding: "10px 12px",
             flex: 1,
             minHeight: 140,
             maxHeight: 220,
             overflowY: "auto",
-            fontFamily: "monospace",
-            fontSize: "0.67rem",
+            fontFamily: "var(--font-mono), ui-monospace, monospace",
+            fontSize: "0.6875rem",
           }} ref={logRef}>
-            <div style={{ color: "#52525b", marginBottom: 4, fontSize: "0.65rem", textTransform: "uppercase", letterSpacing: "0.08em" }}>
-              Message Log
+            <div style={{ color: "#746a58", marginBottom: 6, fontSize: "0.6875rem" }}>
+              Message log
             </div>
             {log.length === 0 ? (
-              <div style={{ color: "#3f3f46" }}>No messages yet. Press Send Task.</div>
+              <div style={{ color: "#746a58" }}>No messages yet.</div>
             ) : (
               log.map((entry, i) => (
-                <div key={i} style={{ color: entry.color, marginBottom: 2, lineHeight: 1.5 }}>
-                  <span style={{ color: "#52525b" }}>{formatTs(entry.ts)}</span>{" "}
+                <div key={i} style={{ color: "#625a4b", marginBottom: 3, lineHeight: 1.5 }}>
+                  <span style={{ color: "#746a58" }}>{formatTs(entry.ts)}</span>{" "}
                   {entry.text}
                 </div>
               ))
             )}
             {phase === "complete" && (
-              <div style={{ color: "#4ade80", marginTop: 6, borderTop: "1px solid rgba(255,255,255,0.06)", paddingTop: 6 }}>
+              <div style={{ color: "#33643f", marginTop: 6, borderTop: "1px solid var(--line)", paddingTop: 6 }}>
                 Orchestration complete. Final answer delivered.
               </div>
             )}
@@ -508,13 +497,13 @@ export default function ACPWidget() {
             key={mod.name}
             title={mod.desc}
             style={{
-              fontSize: "0.62rem",
-              fontFamily: "monospace",
-              padding: "2px 7px",
+              fontSize: "0.6875rem",
+              fontFamily: "var(--font-mono), ui-monospace, monospace",
+              padding: "2px 8px",
               borderRadius: 4,
-              background: "rgba(255,255,255,0.04)",
-              border: "1px solid rgba(255,255,255,0.06)",
-              color: "#71717a",
+              background: "var(--surface)",
+              border: "1px solid var(--line)",
+              color: "#625a4b",
               cursor: "default",
               whiteSpace: "nowrap",
             }}

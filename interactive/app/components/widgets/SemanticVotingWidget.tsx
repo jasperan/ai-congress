@@ -14,12 +14,12 @@ interface ModelResponse {
 const QUESTION = "What causes rain?";
 
 const R: ModelResponse[] = [
-  { id: 0, model: "GPT-4",       weight: 0.92, confidence: 0.95, text: "Rain forms when water vapor in the atmosphere condenses into droplets that become heavy enough to fall.",                           cluster: -1, color: "#38bdf8" },
-  { id: 1, model: "Claude-3",    weight: 0.88, confidence: 0.91, text: "Atmospheric water vapor cools and condenses into water droplets, which coalesce until gravity pulls them down as rain.",            cluster: -1, color: "#a78bfa" },
-  { id: 2, model: "Mistral-7B",  weight: 0.72, confidence: 0.84, text: "Evaporated water rises, cools at higher altitudes, and condenses into clouds. When droplets grow large enough, they fall as precipitation.", cluster: -1, color: "#4ade80" },
-  { id: 3, model: "Phi-3",       weight: 0.65, confidence: 0.78, text: "Rain is caused by the sun heating oceans and lakes, causing evaporation which later condenses in clouds.",                         cluster: -1, color: "#facc15" },
-  { id: 4, model: "Llama-3",     weight: 0.70, confidence: 0.80, text: "Warm moist air rises and cools, forming clouds. When cloud droplets merge and become heavy, rain falls.",                          cluster: -1, color: "#f472b6" },
-  { id: 5, model: "DeepSeek-R1", weight: 0.60, confidence: 0.72, text: "Precipitation occurs due to the water cycle: evaporation, condensation into clouds, and coalescence of droplets.",                 cluster: -1, color: "#fb923c" },
+  { id: 0, model: "GPT-4",       weight: 0.92, confidence: 0.95, text: "Rain forms when water vapor in the atmosphere condenses into droplets that become heavy enough to fall.",                           cluster: -1, color: "#24211c" },
+  { id: 1, model: "Claude-3",    weight: 0.88, confidence: 0.91, text: "Atmospheric water vapor cools and condenses into water droplets, which coalesce until gravity pulls them down as rain.",            cluster: -1, color: "#4b4438" },
+  { id: 2, model: "Mistral-7B",  weight: 0.72, confidence: 0.84, text: "Evaporated water rises, cools at higher altitudes, and condenses into clouds. When droplets grow large enough, they fall as precipitation.", cluster: -1, color: "#6d5833" },
+  { id: 3, model: "Phi-3",       weight: 0.65, confidence: 0.78, text: "Rain is caused by the sun heating oceans and lakes, causing evaporation which later condenses in clouds.",                         cluster: -1, color: "#746a58" },
+  { id: 4, model: "Llama-3",     weight: 0.70, confidence: 0.80, text: "Warm moist air rises and cools, forming clouds. When cloud droplets merge and become heavy, rain falls.",                          cluster: -1, color: "#746a58" },
+  { id: 5, model: "DeepSeek-R1", weight: 0.60, confidence: 0.72, text: "Precipitation occurs due to the water cycle: evaporation, condensation into clouds, and coalescence of droplets.",                 cluster: -1, color: "#746a58" },
 ];
 
 /* Pre-computed similarity matrices */
@@ -42,14 +42,17 @@ const STRING_SIM: number[][] = [
 
 const SEMANTIC_CLUSTERS: number[][] = [[0, 1, 2, 4], [3, 5]];
 const STRING_CLUSTERS: number[][] = [[0], [1], [2], [3], [4], [5]];
-const CC = ["#22d3ee", "#facc15", "#f472b6"]; // cluster colors
+const CC = ["#6d5833", "#746a58", "#c9bfa9"]; // cluster inks
 const THR = 0.75;
 
 type Phase = "idle" | "judging" | "clustering" | "voting" | "done";
 type Mode = "semantic" | "string";
 
-const mono = "var(--font-mono), monospace";
-const lbl = { fontSize: "0.72rem", color: "#a1a1aa", textTransform: "uppercase" as const, letterSpacing: "0.08em", marginBottom: 10, fontFamily: mono };
+const mono = "var(--font-mono), ui-monospace, monospace";
+
+const modelShort = (name: string) =>
+  name === "Claude-3" ? "Claude" : name === "Mistral-7B" ? "Mistral" : name === "DeepSeek-R1" ? "DS-R1" : name;
+const lbl = { fontSize: "0.75rem", color: "#746a58", letterSpacing: 0, marginBottom: 10, fontFamily: mono };
 
 function score(ids: number[]) {
   return ids.reduce((s, id) => s + R[id].weight * R[id].confidence, 0);
@@ -128,12 +131,12 @@ export default function SemanticVotingWidget() {
   const maxScore = Math.max(...scores, 0.01);
 
   const cellBg = (v: number) =>
-    v >= THR ? "rgba(34,211,238,0.55)" : v >= 0.5 ? "rgba(250,204,21,0.35)" : "rgba(255,255,255,0.06)";
+    v >= THR ? "rgba(109,88,51,0.55)" : v >= 0.5 ? "rgba(175,146,93,0.30)" : "rgba(36,33,28,0.04)";
 
   const phaseText: Record<Phase, string> = {
-    idle: "Ready", judging: "Judge evaluating pairwise similarity...",
-    clustering: "Grouping into semantic clusters...",
-    voting: "Calculating weighted votes...", done: "Consensus reached",
+    idle: "Ready", judging: "Judge comparing every pair",
+    clustering: "Grouping by meaning",
+    voting: "Counting weighted votes", done: "Consensus reached",
   };
 
   const clusterOf = (id: number) => {
@@ -144,13 +147,13 @@ export default function SemanticVotingWidget() {
 
   /* ---- Render ---- */
   return (
-    <div className="widget-container ch2">
-      <div className="widget-label">Interactive &middot; Semantic Voting</div>
+    <div className="widget-container">
+      <div className="widget-label">Semantic voting</div>
 
       {/* Question */}
       <div style={{ marginBottom: 16 }}>
-        <span style={{ color: "#a1a1aa", fontSize: "0.78rem" }}>Question:</span>
-        <span style={{ color: "#e4e4e7", fontWeight: 600, marginLeft: 8, fontSize: "0.95rem" }}>
+        <span style={{ color: "#746a58", fontSize: "0.78rem" }}>Question:</span>
+        <span style={{ color: "#24211c", fontWeight: 500, marginLeft: 8, fontSize: "0.95rem" }}>
           &ldquo;{QUESTION}&rdquo;
         </span>
       </div>
@@ -158,19 +161,18 @@ export default function SemanticVotingWidget() {
       {/* Controls */}
       <div style={{ display: "flex", gap: 8, marginBottom: 18, flexWrap: "wrap", alignItems: "center" }}>
         <button className={`btn-mono ${mode === "semantic" ? "active" : ""}`}
-          onClick={() => switchMode("semantic")} disabled={running.current}>Semantic Voting</button>
+          onClick={() => switchMode("semantic")} disabled={running.current}>Semantic voting</button>
         <button className={`btn-mono ${mode === "string" ? "active" : ""}`}
-          onClick={() => switchMode("string")} disabled={running.current}>String Match</button>
+          onClick={() => switchMode("string")} disabled={running.current}>String match</button>
         <div style={{ flex: 1 }} />
         {phase === "idle"
-          ? <button className="btn-mono" onClick={runClustering}
-              style={{ color: "#22d3ee", borderColor: "rgba(34,211,238,0.4)" }}>Cluster Responses</button>
+          ? <button className="btn-mono" onClick={runClustering}>Cluster responses</button>
           : <button className="btn-mono" onClick={reset}>Reset</button>}
       </div>
 
       {/* Phase */}
-      <div style={{ fontSize: "0.75rem", color: phase === "done" ? "#4ade80" : "#22d3ee",
-        fontFamily: mono, marginBottom: 16, minHeight: 18, transition: "color 0.3s" }}>
+      <div style={{ fontSize: "0.8125rem", color: phase === "done" ? "var(--ok)" : "var(--ink-3)",
+        fontFamily: mono, marginBottom: 16, minHeight: 18, transition: "color 140ms cubic-bezier(0.22, 1, 0.36, 1)" }}>
         {phaseText[phase]}
       </div>
 
@@ -179,7 +181,7 @@ export default function SemanticVotingWidget() {
 
         {/* LEFT: Responses */}
         <div>
-          <div style={lbl}>Model Responses</div>
+          <div style={lbl}>Model responses</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {R.map((r) => {
               const ci = clusterOf(r.id);
@@ -187,22 +189,23 @@ export default function SemanticVotingWidget() {
               const judged = judgingPair !== null && (judgingPair[0] === r.id || judgingPair[1] === r.id);
               return (
                 <div key={r.id} style={{
-                  background: win ? "rgba(34,211,238,0.1)" : judged ? "rgba(250,204,21,0.08)" : "rgba(255,255,255,0.03)",
-                  border: `1px solid ${win ? "rgba(34,211,238,0.5)" : ci >= 0 ? `${CC[ci % 3]}44` : "rgba(255,255,255,0.06)"}`,
-                  borderRadius: 8, padding: "8px 10px", transition: "all 0.4s ease",
-                  boxShadow: win ? "0 0 16px rgba(34,211,238,0.2)" : "none", position: "relative" as const,
+                  background: win ? "var(--brass-soft)" : judged ? "var(--surface-2)" : "var(--surface)",
+                  border: `1px solid ${win ? "var(--brass)" : ci >= 0 ? `${CC[ci % 3]}55` : "var(--line)"}`,
+                  borderRadius: 8, padding: "8px 12px",
+                  transition: "background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1)",
+                  position: "relative" as const,
                 }}>
                   {ci >= 0 && <span style={{
-                    position: "absolute", top: -6, right: 8, background: CC[ci % 3], color: "#12131a",
-                    fontSize: "0.6rem", fontWeight: 700, padding: "1px 6px", borderRadius: 4, fontFamily: mono,
+                    position: "absolute", top: -7, right: 8, background: CC[ci % 3], color: "var(--surface)",
+                    fontSize: "0.6875rem", padding: "1px 6px", borderRadius: 4, fontFamily: mono,
                   }}>C{ci + 1}</span>}
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                    <span style={{ fontSize: "0.75rem", fontWeight: 600, color: r.color }}>{r.model}</span>
-                    <span style={{ fontSize: "0.65rem", color: "#a1a1aa", fontFamily: mono }}>
+                    <span style={{ fontSize: "0.75rem", fontWeight: 500, color: r.color }}>{r.model}</span>
+                    <span style={{ fontSize: "0.75rem", color: "#746a58", fontFamily: mono }}>
                       w={r.weight.toFixed(2)} c={r.confidence.toFixed(2)}</span>
                   </div>
-                  <div style={{ fontSize: "0.73rem", color: "#b4b4bc", lineHeight: 1.5 }}>{r.text}</div>
-                  <div style={{ marginTop: 6, height: 3, background: "rgba(255,255,255,0.06)", borderRadius: 2, overflow: "hidden" }}>
+                  <div style={{ fontSize: "0.75rem", color: "#625a4b", lineHeight: 1.5 }}>{r.text}</div>
+                  <div style={{ marginTop: 6, height: 3, background: "var(--surface-3)", borderRadius: 2, overflow: "hidden" }}>
                     <div style={{ width: `${r.weight * 100}%`, height: "100%",
                       background: r.color, opacity: 0.6, borderRadius: 2 }} />
                   </div>
@@ -220,15 +223,15 @@ export default function SemanticVotingWidget() {
               <thead><tr>
                 <th style={{ width: 54, padding: 3 }} />
                 {R.map((r) => (
-                  <th key={r.id} style={{ fontSize: "0.6rem", color: r.color, fontWeight: 600,
-                    padding: 3, textAlign: "center", fontFamily: mono }}>{r.model.slice(0, 5)}</th>
+                  <th key={r.id} style={{ fontSize: "0.6875rem", color: r.color,
+                    padding: 4, textAlign: "center", fontFamily: mono }}>{modelShort(r.model)}</th>
                 ))}
               </tr></thead>
               <tbody>
                 {R.map((row, i) => (
                   <tr key={row.id}>
-                    <td style={{ fontSize: "0.6rem", color: row.color, fontWeight: 600,
-                      padding: "3px 4px", fontFamily: mono, textAlign: "right" }}>{row.model.slice(0, 5)}</td>
+                    <td style={{ fontSize: "0.6875rem", color: row.color,
+                      padding: "4px", fontFamily: mono, textAlign: "right" }}>{modelShort(row.model)}</td>
                     {R.map((_, j) => {
                       const k = i < j ? `${i}-${j}` : `${j}-${i}`;
                       const vis = i === j || revealed.has(k) || phase === "done" || clusters !== null;
@@ -237,11 +240,13 @@ export default function SemanticVotingWidget() {
                         ((judgingPair[0] === i && judgingPair[1] === j) || (judgingPair[0] === j && judgingPair[1] === i));
                       return (
                         <td key={j} style={{
-                          textAlign: "center", fontSize: "0.62rem", fontFamily: mono, padding: 3,
-                          background: vis ? (i === j ? "rgba(255,255,255,0.04)" : cellBg(v)) : "rgba(255,255,255,0.02)",
-                          color: vis ? (v >= THR ? "#e4e4e7" : "#a1a1aa") : "transparent",
-                          border: active ? "1px solid #facc15" : "1px solid rgba(255,255,255,0.04)",
-                          borderRadius: 3, transition: "all 0.25s", fontWeight: v >= THR ? 700 : 400,
+                          textAlign: "center", fontSize: "0.6875rem", fontFamily: mono, padding: 4,
+                          background: vis ? (i === j ? "var(--surface-2)" : cellBg(v)) : "transparent",
+                          color: vis ? (v >= THR ? "var(--surface)" : "var(--ink-2)") : "transparent",
+                          border: active ? "1px solid var(--brass-deep)" : "1px solid var(--line)",
+                          borderRadius: 3,
+                          transition: "background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1)",
+                          fontWeight: v >= THR ? 500 : 400,
                         }}>{vis ? (i === j ? "\u2014" : v.toFixed(2)) : "\u00B7"}</td>
                       );
                     })}
@@ -252,11 +257,11 @@ export default function SemanticVotingWidget() {
           </div>
 
           {/* Legend */}
-          <div style={{ display: "flex", gap: 12, marginTop: 10, fontSize: "0.62rem", color: "#a1a1aa", fontFamily: mono, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 12, marginTop: 10, fontSize: "0.6875rem", color: "#746a58", fontFamily: mono, flexWrap: "wrap" }}>
             {[
-              { bg: "rgba(34,211,238,0.55)", label: `\u2265${THR} (cluster)` },
-              { bg: "rgba(250,204,21,0.35)", label: "\u22650.50" },
-              { bg: "rgba(255,255,255,0.06)", label: "<0.50" },
+              { bg: "rgba(109,88,51,0.55)", label: `\u2265${THR} (cluster)` },
+              { bg: "rgba(175,146,93,0.30)", label: "\u22650.50" },
+              { bg: "rgba(36,33,28,0.04)", label: "<0.50" },
             ].map(({ bg, label }) => (
               <span key={label} style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <span style={{ width: 10, height: 10, borderRadius: 2, background: bg, display: "inline-block" }} />
@@ -267,7 +272,7 @@ export default function SemanticVotingWidget() {
 
           {/* Cluster results */}
           {clusters && (
-            <div style={{ marginTop: 20, animation: "fadeIn 0.5s ease-out" }}>
+            <div style={{ marginTop: 20 }}>
               <div style={lbl}>Clusters &amp; Weighted Votes</div>
               {clusters.map((cl, idx) => {
                 const s = scores[idx];
@@ -275,36 +280,36 @@ export default function SemanticVotingWidget() {
                 const cc = CC[idx % 3];
                 return (
                   <div key={idx} style={{
-                    background: win ? "rgba(34,211,238,0.08)" : "rgba(255,255,255,0.03)",
-                    border: `1px solid ${win ? "rgba(34,211,238,0.5)" : "rgba(255,255,255,0.06)"}`,
+                    background: win ? "var(--brass-soft)" : "var(--surface)",
+                    border: `1px solid ${win ? "var(--brass)" : "var(--line)"}`,
                     borderRadius: 8, padding: "10px 12px", marginBottom: 8,
-                    transition: "all 0.5s ease", boxShadow: win ? "0 0 20px rgba(34,211,238,0.15)" : "none",
+                    transition: "background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1)",
                   }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <span style={{ background: cc, color: "#12131a", fontSize: "0.62rem",
-                          fontWeight: 700, padding: "1px 6px", borderRadius: 4, fontFamily: mono }}>C{idx + 1}</span>
-                        <span style={{ fontSize: "0.73rem", color: "#e4e4e7" }}>
+                        <span style={{ background: cc, color: "var(--surface)", fontSize: "0.6875rem",
+                          padding: "1px 6px", borderRadius: 4, fontFamily: mono }}>C{idx + 1}</span>
+                        <span style={{ fontSize: "0.75rem", color: "#625a4b" }}>
                           {cl.length} response{cl.length !== 1 ? "s" : ""}</span>
-                        {win && <span style={{ fontSize: "0.62rem", color: "#4ade80", fontWeight: 700,
-                          fontFamily: mono, textTransform: "uppercase" }}>Winner</span>}
+                        {win && <span style={{ fontSize: "0.6875rem", color: "#33643f",
+                          fontFamily: mono }}>winner</span>}
                       </div>
-                      <span style={{ fontSize: "0.75rem", fontWeight: 700,
-                        color: win ? "#22d3ee" : "#a1a1aa", fontFamily: mono }}>{s.toFixed(2)}</span>
+                      <span style={{ fontSize: "0.8125rem",
+                        color: win ? "var(--brass-deep)" : "var(--ink-3)", fontFamily: mono }}>{s.toFixed(2)}</span>
                     </div>
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
                       {cl.map((rid) => (
-                        <span key={rid} style={{ fontSize: "0.62rem", color: R[rid].color,
-                          background: "rgba(255,255,255,0.04)", padding: "1px 6px",
+                        <span key={rid} style={{ fontSize: "0.6875rem", color: R[rid].color,
+                          background: "var(--surface-2)", padding: "1px 6px",
                           borderRadius: 4, fontFamily: mono }}>{R[rid].model}</span>
                       ))}
                     </div>
-                    <div style={{ height: 4, background: "rgba(255,255,255,0.06)", borderRadius: 2, overflow: "hidden" }}>
+                    <div style={{ height: 4, background: "var(--surface-3)", borderRadius: 2, overflow: "hidden" }}>
                       <div style={{ width: `${(s / maxScore) * 100}%`, height: "100%",
-                        background: win ? "linear-gradient(90deg, #22d3ee, #67e8f9)" : `${cc}88`,
-                        borderRadius: 2, transition: "width 0.8s ease" }} />
+                        background: win ? "var(--brass)" : cc,
+                        borderRadius: 2, transition: "width 400ms cubic-bezier(0.22, 1, 0.36, 1)" }} />
                     </div>
-                    <div style={{ marginTop: 6, fontSize: "0.6rem", color: "#a1a1aa", fontFamily: mono }}>
+                    <div style={{ marginTop: 6, fontSize: "0.6875rem", color: "#746a58", fontFamily: mono }}>
                       {cl.map((rid, k) => (
                         <span key={rid}>{k > 0 && " + "}{R[rid].weight.toFixed(2)}&times;{R[rid].confidence.toFixed(2)}</span>
                       ))}{" = "}{s.toFixed(2)}
@@ -318,22 +323,21 @@ export default function SemanticVotingWidget() {
           {/* Consensus summary */}
           {phase === "done" && winnerIdx !== null && clusters && (
             <div style={{ marginTop: 12, padding: "10px 12px", borderRadius: 8,
-              background: "rgba(74,222,128,0.06)", border: "1px solid rgba(74,222,128,0.2)",
-              animation: "fadeIn 0.5s ease-out" }}>
-              <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "#4ade80",
-                marginBottom: 4, fontFamily: mono }}>Consensus Answer</div>
-              <div style={{ fontSize: "0.73rem", color: "#e4e4e7", lineHeight: 1.5 }}>
+              background: "var(--ok-bg)", border: "1px solid rgba(51,100,63,0.20)" }}>
+              <div style={{ fontSize: "0.75rem", color: "#33643f",
+                marginBottom: 4, fontFamily: mono }}>Consensus answer</div>
+              <div style={{ fontSize: "0.8125rem", color: "#24211c", lineHeight: 1.5 }}>
                 {mode === "semantic" ? (
                   <>Cluster C{winnerIdx + 1} wins with{" "}
-                    <span style={{ color: "#22d3ee", fontWeight: 600 }}>{clusters[winnerIdx].length} agreeing models</span>
+                    <span style={{ color: "#6d5833" }}>{clusters[winnerIdx].length} agreeing models</span>
                     {" "}and combined score{" "}
-                    <span style={{ color: "#22d3ee", fontWeight: 600 }}>{scores[winnerIdx].toFixed(2)}</span>.
+                    <span style={{ color: "#6d5833" }}>{scores[winnerIdx].toFixed(2)}</span>.
                     Semantic similarity detected that differently-worded responses conveyed the same core meaning.</>
                 ) : (
                   <>With string matching, every response is in its own cluster
                     (max similarity {Math.max(...STRING_SIM.flatMap((row, i) => row.filter((_, j) => j !== i))).toFixed(2)} &lt; {THR} threshold).
-                    {" "}<span style={{ color: "#facc15", fontWeight: 600 }}>No consensus possible</span>
-                    &mdash;the strongest single model wins by default, missing the collective agreement that semantic voting reveals.</>
+                    {" "}<span style={{ color: "#7f322b" }}>No consensus possible</span>
+                    {" "}— the strongest single model wins by default, missing the agreement that semantic voting finds.</>
                 )}
               </div>
             </div>
@@ -343,17 +347,16 @@ export default function SemanticVotingWidget() {
 
       {/* Footer */}
       <div style={{ marginTop: 20, padding: "10px 12px", borderRadius: 8,
-        background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)",
-        fontSize: "0.68rem", color: "#a1a1aa", lineHeight: 1.6, fontFamily: mono }}>
-        <strong style={{ color: "#e4e4e7" }}>How it works:</strong> A Judge model
+        background: "var(--surface-2)", border: "1px solid var(--line)",
+        fontSize: "0.75rem", color: "#625a4b", lineHeight: 1.6, fontFamily: mono }}>
+        <strong style={{ color: "#24211c", fontWeight: 500 }}>How it works:</strong> A judge model
         compares every pair of responses for semantic equivalence (not string matching).
         Responses above the {THR} threshold are grouped into clusters.
-        Each cluster&apos;s vote is the sum of <em>weight &times; confidence</em> across its
+        Each cluster&apos;s vote is the sum of weight &times; confidence across its
         members. The cluster with the highest combined score becomes the consensus answer.
         {mode === "string" && (
-          <span style={{ color: "#facc15", display: "block", marginTop: 6 }}>
-            Notice how string matching fails to find agreement &mdash; even though all
-            models are saying essentially the same thing in different words.</span>
+          <span style={{ color: "#7f322b", display: "block", marginTop: 6 }}>
+            String matching finds no agreement, even though the models say the same thing in different words.</span>
         )}
       </div>
     </div>

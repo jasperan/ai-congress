@@ -4,17 +4,17 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 
 // ── Palette ──────────────────────────────────────────────────────────────────
 const C = {
-  bg: "#12131a",
-  text: "#e4e4e7",
-  muted: "#a1a1aa",
-  border: "rgba(255,255,255,0.08)",
-  accent: "#6366f1",
-  green: "#22c55e",
-  amber: "#f59e0b",
-  rose: "#f43f5e",
-  cyan: "#06b6d4",
-  purple: "#a855f7",
-  sky: "#38bdf8",
+  bg: "#fbf8f1",
+  text: "#24211c",
+  muted: "#746a58",
+  border: "rgba(36,33,28,0.06)",
+  accent: "#af925d",
+  green: "#33643f",
+  amber: "#96692b",
+  rose: "#9a3f36",
+  cyan: "#8c7444",
+  purple: "#6d5833",
+  sky: "#4b4438",
 } as const;
 
 // ── Phase definitions ────────────────────────────────────────────────────────
@@ -48,16 +48,16 @@ const AGENTS: Agent[] = [
   {
     name: "Sen. Rivera",
     party: "Progressive",
-    partyColor: C.cyan,
+    partyColor: "#24211c",
     initialPosition: "For",
     sentiment: "positive",
     statements: {
       intro: "Federal oversight is critical to prevent unchecked AI deployment in sensitive sectors.",
       committee: "We need clear guardrails. Self-regulation has failed in every major industry.",
-      floor: "Without federal law, we get a patchwork of 50 state regulations -- chaos for innovation and safety alike.",
+      floor: "Without federal law, we get a patchwork of 50 state regulations — chaos for innovation and safety alike.",
       amendments: "I propose Amendment A: Require algorithmic impact assessments for high-risk AI systems.",
       final: "This isn't about stopping AI. It's about ensuring it serves everyone, not just those who build it.",
-      voting: "Voting FOR the regulation bill.",
+      voting: "Voting for the regulation bill.",
     },
     conviction: 0.85,
     finalVote: "For",
@@ -66,7 +66,7 @@ const AGENTS: Agent[] = [
   {
     name: "Rep. Chen",
     party: "Technocrat",
-    partyColor: C.purple,
+    partyColor: "#4b4438",
     initialPosition: "Against",
     sentiment: "negative",
     statements: {
@@ -75,7 +75,7 @@ const AGENTS: Agent[] = [
       floor: "I challenge Sen. Rivera: name one federal tech regulation that kept pace with the industry.",
       amendments: "I oppose Amendment A. Impact assessments become rubber stamps. We need technical standards instead.",
       final: "Regulate outcomes, not technology. Existing consumer protection laws already cover AI harms.",
-      voting: "Voting AGAINST the regulation bill.",
+      voting: "Voting against the regulation bill.",
     },
     conviction: 0.78,
     finalVote: "Against",
@@ -84,7 +84,7 @@ const AGENTS: Agent[] = [
   {
     name: "Sen. Okafor",
     party: "Centrist",
-    partyColor: C.amber,
+    partyColor: "#6d5833",
     initialPosition: "Undecided",
     sentiment: "neutral",
     statements: {
@@ -93,7 +93,7 @@ const AGENTS: Agent[] = [
       floor: "Rep. Chen's data on the EU is compelling, but Sen. Rivera is right about the patchwork problem.",
       amendments: "I support Amendment A with a modification: exempt small companies under 50 employees.",
       final: "I've weighed both arguments carefully. Federal coordination is needed, but with a light touch.",
-      voting: "Voting FOR the amended regulation bill.",
+      voting: "Voting for the amended regulation bill.",
     },
     conviction: 0.62,
     finalVote: "For",
@@ -102,16 +102,16 @@ const AGENTS: Agent[] = [
   {
     name: "Rep. Walsh",
     party: "Libertarian",
-    partyColor: C.rose,
+    partyColor: "#746a58",
     initialPosition: "Against",
     sentiment: "negative",
     statements: {
       intro: "The federal government has no business dictating how private companies develop software.",
       committee: "Every regulation creates compliance costs that favor big tech over small innovators.",
       floor: "Sen. Okafor, your 'light touch' always becomes heavy hands. That's how regulation works.",
-      amendments: "I propose Amendment B: Sunset clause -- any regulation expires in 3 years unless renewed.",
+      amendments: "I propose Amendment B: Sunset clause: any regulation expires in 3 years unless renewed.",
       final: "Markets self-correct faster than Congress legislates. Let competition drive AI safety.",
-      voting: "Voting AGAINST the regulation bill.",
+      voting: "Voting against the regulation bill.",
     },
     conviction: 0.91,
     finalVote: "Against",
@@ -120,7 +120,7 @@ const AGENTS: Agent[] = [
   {
     name: "Sen. Park",
     party: "Progressive",
-    partyColor: C.cyan,
+    partyColor: "#24211c",
     initialPosition: "For",
     sentiment: "positive",
     statements: {
@@ -129,7 +129,7 @@ const AGENTS: Agent[] = [
       floor: "Rep. Walsh, your 'market self-correction' argument ignores the people harmed while markets 'figure it out.'",
       amendments: "I support both amendments. Impact assessments with a sunset clause is a reasonable compromise.",
       final: "We have a narrow window to get this right. History will judge us by whether we acted or dithered.",
-      voting: "Voting FOR the regulation bill.",
+      voting: "Voting for the regulation bill.",
     },
     conviction: 0.88,
     finalVote: "For",
@@ -191,9 +191,9 @@ function PositionBadge({ position }: { position: Position }) {
         display: "inline-block",
         padding: "1px 8px",
         borderRadius: 4,
-        fontSize: 10,
-        fontFamily: "monospace",
-        fontWeight: 600,
+        fontSize: 11,
+        fontFamily: "var(--font-mono), ui-monospace, monospace",
+        fontWeight: 500,
         background: `${color}20`,
         color,
         border: `1px solid ${color}40`,
@@ -352,85 +352,49 @@ export default function CongressSimWidget() {
   if (!mounted) return null;
 
   return (
-    <div className="widget-container ch9">
-      <div className="widget-label">Interactive &middot; Congressional Simulation</div>
+    <div className="widget-container">
+      <div className="widget-label">Congressional simulation</div>
 
       {/* ── Topic ───────────────────────────────────────────────────────── */}
       <div
         style={{
-          padding: "10px 14px",
-          background: `${C.accent}10`,
-          border: `1px solid ${C.accent}30`,
+          padding: "12px 16px",
+          background: "var(--surface-2)",
+          border: "1px solid var(--line)",
           borderRadius: 8,
           marginBottom: 16,
-          fontFamily: "monospace",
+          fontFamily: "var(--font-mono), ui-monospace, monospace",
           fontSize: 13,
           color: C.text,
         }}
       >
-        <span style={{ color: C.muted, fontSize: 10, textTransform: "uppercase", letterSpacing: 1 }}>
-          Topic Under Debate
+        <span style={{ color: "#746a58", fontSize: 11 }}>
+          Topic under debate
         </span>
         <div style={{ marginTop: 4 }}>Should AI be regulated by federal law?</div>
       </div>
 
-      {/* ── Phase progress bar ─────────────────────────────────────────── */}
-      <div
-        style={{
-          display: "flex",
-          gap: 2,
-          marginBottom: 18,
-          padding: "0 2px",
-        }}
-      >
+      {/* ── Phase progress rail ────────────────────────────────────────── */}
+      <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
         {PHASES.map((p, i) => {
           const isActive = i === phaseIdx;
           const isDone = i < phaseIdx;
-          const bg = isActive
-            ? `${C.accent}60`
-            : isDone
-              ? `${C.green}30`
-              : "rgba(255,255,255,0.04)";
-          const border = isActive
-            ? C.accent
-            : isDone
-              ? `${C.green}60`
-              : C.border;
-          const textColor = isActive ? C.text : isDone ? C.green : C.muted;
+          const rule = isActive ? C.accent : isDone ? "#c9bfa9" : "#e0d8c7";
+          const textColor = isActive ? C.text : isDone ? "#625a4b" : "#746a58";
           return (
             <div
               key={p.key}
               style={{
                 flex: 1,
-                textAlign: "center",
-                padding: "6px 2px",
-                background: bg,
-                border: `1px solid ${border}`,
-                borderRadius: 6,
-                fontSize: 9,
-                fontFamily: "monospace",
+                paddingTop: 8,
+                borderTop: `2px solid ${rule}`,
+                fontFamily: "var(--font-mono), ui-monospace, monospace",
                 color: textColor,
-                fontWeight: isActive ? 700 : 400,
-                transition: "all 0.4s ease",
-                position: "relative",
-                overflow: "hidden",
+                transition: "border-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1)",
               }}
             >
-              {isActive && (
-                <div
-                  style={{
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: 2,
-                    background: C.accent,
-                    borderRadius: "6px 6px 0 0",
-                  }}
-                />
-              )}
-              <div style={{ fontSize: 8, opacity: 0.6, marginBottom: 1 }}>{i + 1}</div>
-              {p.short}
+              <div style={{ fontSize: 11, color: "#746a58", marginBottom: 2 }}>{i + 1}</div>
+              <div style={{ fontSize: 12 }}>{p.short}</div>
             </div>
           );
         })}
@@ -441,18 +405,17 @@ export default function CongressSimWidget() {
         <div
           style={{
             padding: "8px 12px",
-            background: "rgba(255,255,255,0.02)",
+            background: "var(--surface)",
             border: `1px solid ${C.border}`,
-            borderRadius: 6,
+            borderRadius: 8,
             marginBottom: 16,
-            fontSize: 11,
-            fontFamily: "monospace",
+            fontSize: 12,
+            fontFamily: "var(--font-mono), ui-monospace, monospace",
             color: C.muted,
             lineHeight: 1.5,
-            transition: "all 0.4s ease",
           }}
         >
-          <span style={{ fontSize: 9, textTransform: "uppercase", letterSpacing: 1, color: C.amber }}>
+          <span style={{ fontSize: 11, color: "#746a58" }}>
             Bill Text{phase === "amendments" || phase === "final" || phase === "voting" ? " (Amended)" : ""}
           </span>
           <div style={{ marginTop: 4 }}>{billText}</div>
@@ -466,15 +429,17 @@ export default function CongressSimWidget() {
             textAlign: "center",
             padding: "40px 20px",
             color: C.muted,
-            fontFamily: "monospace",
+            fontFamily: "var(--font-mono), ui-monospace, monospace",
             fontSize: 13,
           }}
         >
-          <div style={{ fontSize: 28, marginBottom: 12, opacity: 0.3 }}>|||</div>
-          <div>5 AI congress members are ready to deliberate.</div>
-          <div style={{ fontSize: 11, marginTop: 4, opacity: 0.6 }}>
-            Press &quot;Begin Session&quot; to start the 6-phase simulation.
+          <div>Five members are seated and ready to deliberate</div>
+          <div style={{ fontSize: 12, marginTop: 6, color: "#746a58" }}>
+            The session runs introduction, committee, floor debate, amendments, final arguments and the vote
           </div>
+          <button className="btn-mono" onClick={advancePhase} style={{ marginTop: 16 }}>
+            Begin session
+          </button>
         </div>
       )}
 
@@ -490,12 +455,11 @@ export default function CongressSimWidget() {
                   display: "flex",
                   gap: 12,
                   padding: "10px 12px",
-                  background: visible ? "rgba(255,255,255,0.03)" : "transparent",
+                  background: visible ? "var(--surface)" : "transparent",
                   border: `1px solid ${visible ? agent.partyColor + "30" : "transparent"}`,
                   borderRadius: 8,
                   opacity: visible ? 1 : 0,
-                  transform: visible ? "translateX(0)" : "translateX(-20px)",
-                  transition: "all 0.4s ease",
+                  transition: "opacity 140ms cubic-bezier(0.22, 1, 0.36, 1)",
                   alignItems: "flex-start",
                 }}
               >
@@ -510,9 +474,9 @@ export default function CongressSimWidget() {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    fontFamily: "monospace",
+                    fontFamily: "var(--font-mono), ui-monospace, monospace",
                     fontSize: 14,
-                    fontWeight: 700,
+                    fontWeight: 500,
                     color: agent.partyColor,
                     flexShrink: 0,
                   }}
@@ -521,17 +485,14 @@ export default function CongressSimWidget() {
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                    <span style={{ fontFamily: "monospace", fontSize: 12, fontWeight: 600, color: C.text }}>
+                    <span style={{ fontFamily: "var(--font-mono), ui-monospace, monospace", fontSize: 12, fontWeight: 500, color: C.text }}>
                       {agent.name}
                     </span>
                     <span
                       style={{
-                        fontSize: 9,
-                        fontFamily: "monospace",
-                        padding: "1px 6px",
-                        borderRadius: 3,
-                        background: `${agent.partyColor}15`,
-                        color: agent.partyColor,
+                        fontSize: 11,
+                        fontFamily: "var(--font-mono), ui-monospace, monospace",
+                        color: "#746a58",
                       }}
                     >
                       {agent.party}
@@ -543,7 +504,7 @@ export default function CongressSimWidget() {
                     style={{
                       marginTop: 4,
                       fontSize: 11,
-                      fontFamily: "monospace",
+                      fontFamily: "var(--font-mono), ui-monospace, monospace",
                       color: C.muted,
                       lineHeight: 1.4,
                     }}
@@ -566,17 +527,16 @@ export default function CongressSimWidget() {
               style={{
                 flex: 1,
                 padding: "10px",
-                background: "rgba(255,255,255,0.02)",
+                background: "rgba(36,33,28,0.02)",
                 border: `1px solid ${C.border}`,
                 borderRadius: 8,
               }}
             >
               <div
                 style={{
-                  fontSize: 10,
-                  fontFamily: "monospace",
-                  textTransform: "uppercase",
-                  letterSpacing: 1,
+                  fontSize: 11,
+                  fontFamily: "var(--font-mono), ui-monospace, monospace",
+                  
                   color: C.accent,
                   marginBottom: 8,
                 }}
@@ -595,12 +555,12 @@ export default function CongressSimWidget() {
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
-                    <span style={{ fontFamily: "monospace", fontSize: 11, fontWeight: 600, color: agent.partyColor }}>
+                    <span style={{ fontFamily: "var(--font-mono), ui-monospace, monospace", fontSize: 11, fontWeight: 500, color: agent.partyColor }}>
                       {agent.name}
                     </span>
                     <PositionBadge position={getPosition(agent)} />
                   </div>
-                  <div style={{ fontSize: 10, fontFamily: "monospace", color: C.muted, lineHeight: 1.4 }}>
+                  <div style={{ fontSize: 11, fontFamily: "var(--font-mono), ui-monospace, monospace", color: C.muted, lineHeight: 1.4 }}>
                     {agent.statements.committee}
                   </div>
                 </div>
@@ -615,6 +575,7 @@ export default function CongressSimWidget() {
         <div>
           {/* Connection SVG */}
           <svg
+            data-diagram
             viewBox="0 0 500 60"
             width="100%"
             style={{ maxWidth: 500, height: 60, display: "block", margin: "0 auto 8px" }}
@@ -647,8 +608,8 @@ export default function CongressSimWidget() {
                   dominantBaseline="middle"
                   fill={agent.partyColor}
                   fontSize={10}
-                  fontFamily="monospace"
-                  fontWeight="bold"
+                  fontFamily="var(--font-mono), ui-monospace, monospace"
+                  fontWeight="500"
                 >
                   {agent.name.split(" ")[1][0]}
                 </text>
@@ -656,11 +617,11 @@ export default function CongressSimWidget() {
             ))}
           </svg>
           <div style={{ display: "flex", justifyContent: "center", gap: 16, marginBottom: 10 }}>
-            <span style={{ fontSize: 9, fontFamily: "monospace", color: C.green }}>
+            <span style={{ fontSize: 11, fontFamily: "var(--font-mono), ui-monospace, monospace", color: C.green }}>
               <span style={{ display: "inline-block", width: 16, height: 1, background: C.green, verticalAlign: "middle", marginRight: 4 }} />
               Alliance
             </span>
-            <span style={{ fontSize: 9, fontFamily: "monospace", color: C.rose }}>
+            <span style={{ fontSize: 11, fontFamily: "var(--font-mono), ui-monospace, monospace", color: C.rose }}>
               <span style={{ display: "inline-block", width: 16, height: 1, background: C.rose, verticalAlign: "middle", marginRight: 4, borderTop: "1px dashed " + C.rose }} />
               Opposition
             </span>
@@ -671,19 +632,19 @@ export default function CongressSimWidget() {
               style={{
                 padding: "8px 10px",
                 marginBottom: 6,
-                background: "rgba(255,255,255,0.02)",
+                background: "rgba(36,33,28,0.02)",
                 borderLeft: `3px solid ${agent.partyColor}`,
                 borderRadius: "0 6px 6px 0",
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 3 }}>
-                <span style={{ fontFamily: "monospace", fontSize: 11, fontWeight: 600, color: agent.partyColor }}>
+                <span style={{ fontFamily: "var(--font-mono), ui-monospace, monospace", fontSize: 11, fontWeight: 500, color: agent.partyColor }}>
                   {agent.name}
                 </span>
                 <PositionBadge position={getPosition(agent)} />
                 <SentimentIcon sentiment={getSentiment(agent)} />
               </div>
-              <div style={{ fontSize: 10, fontFamily: "monospace", color: C.muted, lineHeight: 1.4 }}>
+              <div style={{ fontSize: 11, fontFamily: "var(--font-mono), ui-monospace, monospace", color: C.muted, lineHeight: 1.4 }}>
                 {agent.statements.floor}
               </div>
             </div>
@@ -708,9 +669,9 @@ export default function CongressSimWidget() {
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
                 <span
                   style={{
-                    fontFamily: "monospace",
-                    fontSize: 10,
-                    fontWeight: 700,
+                    fontFamily: "var(--font-mono), ui-monospace, monospace",
+                    fontSize: 11,
+                    fontWeight: 500,
                     padding: "2px 8px",
                     background: `${C.amber}20`,
                     borderRadius: 4,
@@ -719,11 +680,11 @@ export default function CongressSimWidget() {
                 >
                   Amendment {amend.id}
                 </span>
-                <span style={{ fontFamily: "monospace", fontSize: 11, fontWeight: 600, color: C.text }}>
+                <span style={{ fontFamily: "var(--font-mono), ui-monospace, monospace", fontSize: 11, fontWeight: 500, color: C.text }}>
                   {amend.title}
                 </span>
               </div>
-              <div style={{ fontSize: 10, fontFamily: "monospace", color: C.muted, marginBottom: 6 }}>
+              <div style={{ fontSize: 11, fontFamily: "var(--font-mono), ui-monospace, monospace", color: C.muted, marginBottom: 6 }}>
                 Proposed by {amend.proposer}: {amend.text}
               </div>
               {/* Mini vote bar */}
@@ -732,7 +693,7 @@ export default function CongressSimWidget() {
                   style={{
                     flex: 1,
                     height: 6,
-                    background: "rgba(255,255,255,0.05)",
+                    background: "rgba(36,33,28,0.04)",
                     borderRadius: 3,
                     overflow: "hidden",
                     display: "flex",
@@ -744,7 +705,7 @@ export default function CongressSimWidget() {
                       height: "100%",
                       background: C.green,
                       borderRadius: "3px 0 0 3px",
-                      transition: "width 0.6s ease",
+                      transition: "width 400ms cubic-bezier(0.22, 1, 0.36, 1)",
                     }}
                   />
                   <div
@@ -756,21 +717,21 @@ export default function CongressSimWidget() {
                     }}
                   />
                 </div>
-                <span style={{ fontFamily: "monospace", fontSize: 9, color: C.green }}>
+                <span style={{ fontFamily: "var(--font-mono), ui-monospace, monospace", fontSize: 11, color: C.green }}>
                   {amend.votesFor} For
                 </span>
-                <span style={{ fontFamily: "monospace", fontSize: 9, color: C.rose }}>
+                <span style={{ fontFamily: "var(--font-mono), ui-monospace, monospace", fontSize: 11, color: C.rose }}>
                   {amend.votesAgainst} Against
                 </span>
                 <span
                   style={{
-                    fontFamily: "monospace",
-                    fontSize: 9,
-                    fontWeight: 700,
+                    fontFamily: "var(--font-mono), ui-monospace, monospace",
+                    fontSize: 11,
+                    fontWeight: 500,
                     color: amend.votesFor > amend.votesAgainst ? C.green : C.rose,
                   }}
                 >
-                  {amend.votesFor > amend.votesAgainst ? "PASSED" : "FAILED"}
+                  {amend.votesFor > amend.votesAgainst ? "Passed" : "Failed"}
                 </span>
               </div>
             </div>
@@ -783,13 +744,13 @@ export default function CongressSimWidget() {
                 style={{
                   padding: "6px 10px",
                   marginBottom: 4,
-                  fontSize: 10,
-                  fontFamily: "monospace",
+                  fontSize: 11,
+                  fontFamily: "var(--font-mono), ui-monospace, monospace",
                   color: C.muted,
                   borderLeft: `2px solid ${agent.partyColor}40`,
                 }}
               >
-                <span style={{ color: agent.partyColor, fontWeight: 600 }}>{agent.name}:</span>{" "}
+                <span style={{ color: agent.partyColor, fontWeight: 500 }}>{agent.name}:</span>{" "}
                 {agent.statements.amendments}
               </div>
             ))}
@@ -808,13 +769,13 @@ export default function CongressSimWidget() {
                 style={{
                   padding: "10px 12px",
                   marginBottom: 8,
-                  background: "rgba(255,255,255,0.02)",
+                  background: "rgba(36,33,28,0.02)",
                   border: `1px solid ${agent.partyColor}20`,
                   borderRadius: 8,
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-                  <span style={{ fontFamily: "monospace", fontSize: 11, fontWeight: 600, color: agent.partyColor }}>
+                  <span style={{ fontFamily: "var(--font-mono), ui-monospace, monospace", fontSize: 11, fontWeight: 500, color: agent.partyColor }}>
                     {agent.name}
                   </span>
                   <PositionBadge position={getPosition(agent)} />
@@ -822,14 +783,14 @@ export default function CongressSimWidget() {
                 </div>
                 {/* Conviction bar */}
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-                  <span style={{ fontSize: 9, fontFamily: "monospace", color: C.muted, width: 60 }}>
+                  <span style={{ fontSize: 11, fontFamily: "var(--font-mono), ui-monospace, monospace", color: C.muted, width: 60 }}>
                     Conviction
                   </span>
                   <div
                     style={{
                       flex: 1,
                       height: 6,
-                      background: "rgba(255,255,255,0.05)",
+                      background: "rgba(36,33,28,0.04)",
                       borderRadius: 3,
                       overflow: "hidden",
                     }}
@@ -840,15 +801,15 @@ export default function CongressSimWidget() {
                         height: "100%",
                         background: agent.partyColor,
                         borderRadius: 3,
-                        transition: "width 0.8s ease",
+                        transition: "width 400ms cubic-bezier(0.22, 1, 0.36, 1)",
                       }}
                     />
                   </div>
-                  <span style={{ fontSize: 9, fontFamily: "monospace", color: agent.partyColor, width: 30, textAlign: "right" }}>
+                  <span style={{ fontSize: 11, fontFamily: "var(--font-mono), ui-monospace, monospace", color: agent.partyColor, width: 30, textAlign: "right" }}>
                     {Math.round(conv * 100)}%
                   </span>
                 </div>
-                <div style={{ fontSize: 10, fontFamily: "monospace", color: C.muted, lineHeight: 1.4, fontStyle: "italic" }}>
+                <div style={{ fontSize: 11, fontFamily: "var(--font-mono), ui-monospace, monospace", color: C.muted, lineHeight: 1.4, fontStyle: "italic" }}>
                   &ldquo;{agent.statements.final}&rdquo;
                 </div>
               </div>
@@ -873,10 +834,10 @@ export default function CongressSimWidget() {
                   gap: 12,
                   padding: "10px 12px",
                   marginBottom: 6,
-                  background: revealed ? `${voteColor}08` : "rgba(255,255,255,0.02)",
+                  background: revealed ? `${voteColor}08` : "rgba(36,33,28,0.02)",
                   border: `1px solid ${revealed ? voteColor + "30" : C.border}`,
                   borderRadius: 8,
-                  transition: "all 0.5s ease",
+                  transition: "background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1)",
                 }}
               >
                 {/* Avatar */}
@@ -885,32 +846,32 @@ export default function CongressSimWidget() {
                     width: 32,
                     height: 32,
                     borderRadius: 6,
-                    background: revealed ? `${voteColor}20` : "rgba(255,255,255,0.04)",
+                    background: revealed ? `${voteColor}20` : "rgba(36,33,28,0.035)",
                     border: `1px solid ${revealed ? voteColor : C.border}`,
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    fontFamily: "monospace",
+                    fontFamily: "var(--font-mono), ui-monospace, monospace",
                     fontSize: 13,
-                    fontWeight: 700,
+                    fontWeight: 500,
                     color: revealed ? voteColor : C.muted,
                     flexShrink: 0,
-                    transition: "all 0.5s ease",
+                    transition: "background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1)",
                   }}
                 >
                   {agent.name.split(" ")[1][0]}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <span style={{ fontFamily: "monospace", fontSize: 11, fontWeight: 600, color: C.text }}>
+                    <span style={{ fontFamily: "var(--font-mono), ui-monospace, monospace", fontSize: 11, fontWeight: 500, color: C.text }}>
                       {agent.name}
                     </span>
-                    <span style={{ fontSize: 9, fontFamily: "monospace", color: agent.partyColor }}>
+                    <span style={{ fontSize: 11, fontFamily: "var(--font-mono), ui-monospace, monospace", color: agent.partyColor }}>
                       {agent.party}
                     </span>
                   </div>
                   {revealed && (
-                    <div style={{ fontSize: 10, fontFamily: "monospace", color: C.muted, marginTop: 2 }}>
+                    <div style={{ fontSize: 11, fontFamily: "var(--font-mono), ui-monospace, monospace", color: C.muted, marginTop: 2 }}>
                       {agent.statements.voting}
                     </div>
                   )}
@@ -920,18 +881,18 @@ export default function CongressSimWidget() {
                   style={{
                     padding: "4px 14px",
                     borderRadius: 6,
-                    fontFamily: "monospace",
+                    fontFamily: "var(--font-mono), ui-monospace, monospace",
                     fontSize: 12,
-                    fontWeight: 700,
-                    background: revealed ? `${voteColor}20` : "rgba(255,255,255,0.04)",
+                    fontWeight: 500,
+                    background: revealed ? `${voteColor}20` : "rgba(36,33,28,0.035)",
                     color: revealed ? voteColor : C.muted,
                     border: `1px solid ${revealed ? voteColor + "40" : C.border}`,
-                    transition: "all 0.5s ease",
+                    transition: "background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1)",
                     minWidth: 60,
                     textAlign: "center",
                   }}
                 >
-                  {revealed ? vote.toUpperCase() : "???"}
+                  {revealed ? vote : "Pending"}
                 </div>
               </div>
             );
@@ -945,7 +906,7 @@ export default function CongressSimWidget() {
           style={{
             marginTop: 16,
             padding: "10px 14px",
-            background: "rgba(255,255,255,0.02)",
+            background: "rgba(36,33,28,0.02)",
             border: `1px solid ${C.border}`,
             borderRadius: 8,
             display: "flex",
@@ -953,17 +914,17 @@ export default function CongressSimWidget() {
             alignItems: "center",
           }}
         >
-          <span style={{ fontFamily: "monospace", fontSize: 10, textTransform: "uppercase", letterSpacing: 1, color: C.muted }}>
-            {phase === "voting" ? "Final Tally" : "Current Positions"}
+          <span style={{ fontFamily: "var(--font-mono), ui-monospace, monospace", fontSize: 11,  color: C.muted }}>
+            {phase === "voting" ? "Final tally" : "Current positions"}
           </span>
           <div style={{ display: "flex", gap: 16 }}>
-            <span style={{ fontFamily: "monospace", fontSize: 13, fontWeight: 600, color: C.green }}>
+            <span style={{ fontFamily: "var(--font-mono), ui-monospace, monospace", fontSize: 13, fontWeight: 500, color: C.green }}>
               For: {tally.for}
             </span>
-            <span style={{ fontFamily: "monospace", fontSize: 13, fontWeight: 600, color: C.rose }}>
+            <span style={{ fontFamily: "var(--font-mono), ui-monospace, monospace", fontSize: 13, fontWeight: 500, color: C.rose }}>
               Against: {tally.against}
             </span>
-            <span style={{ fontFamily: "monospace", fontSize: 13, fontWeight: 600, color: C.amber }}>
+            <span style={{ fontFamily: "var(--font-mono), ui-monospace, monospace", fontSize: 13, fontWeight: 500, color: C.amber }}>
               Abstain: {tally.abstain}
             </span>
           </div>
@@ -971,9 +932,9 @@ export default function CongressSimWidget() {
           {isFinished && (
             <span
               style={{
-                fontFamily: "monospace",
+                fontFamily: "var(--font-mono), ui-monospace, monospace",
                 fontSize: 11,
-                fontWeight: 700,
+                fontWeight: 500,
                 padding: "3px 10px",
                 borderRadius: 4,
                 background: tally.for > tally.against ? `${C.green}20` : `${C.rose}20`,
@@ -981,7 +942,7 @@ export default function CongressSimWidget() {
                 border: `1px solid ${tally.for > tally.against ? C.green : C.rose}40`,
               }}
             >
-              {tally.for > tally.against ? "BILL PASSED" : "BILL FAILED"}
+              {tally.for > tally.against ? "Bill passed" : "Bill failed"}
             </span>
           )}
         </div>
@@ -989,15 +950,7 @@ export default function CongressSimWidget() {
 
       {/* ── Controls ───────────────────────────────────────────────────── */}
       <div style={{ marginTop: 14, display: "flex", alignItems: "center", gap: 10 }}>
-        {notStarted ? (
-          <button
-            className="btn-mono"
-            onClick={advancePhase}
-            style={{ fontSize: 13, padding: "7px 20px", cursor: "pointer" }}
-          >
-            Begin Session
-          </button>
-        ) : canAdvance ? (
+        {notStarted ? null : canAdvance ? (
           <button
             className="btn-mono"
             onClick={advancePhase}
@@ -1009,24 +962,23 @@ export default function CongressSimWidget() {
               opacity: transitioning ? 0.5 : 1,
             }}
           >
-            {transitioning ? "Transitioning..." : `Next Phase: ${PHASES[phaseIdx + 1].label}`}
+            {transitioning ? "Advancing" : `Next: ${PHASES[phaseIdx + 1].label}`}
           </button>
         ) : isFinished ? (
           <button
             className="btn-mono"
             onClick={reset}
-            style={{ fontSize: 13, padding: "7px 20px", cursor: "pointer" }}
           >
-            Reset Simulation
+            Reset
           </button>
         ) : (
-          <span style={{ fontFamily: "monospace", fontSize: 11, color: C.muted }}>
-            Revealing votes...
+          <span style={{ fontFamily: "var(--font-mono), ui-monospace, monospace", fontSize: 11, color: C.muted }}>
+            Revealing votes
           </span>
         )}
         {phase && (
-          <span style={{ fontFamily: "monospace", fontSize: 11, color: C.muted }}>
-            Phase {phaseIdx + 1} of {PHASES.length}: {PHASES[phaseIdx].label}
+          <span style={{ fontFamily: "var(--font-mono), ui-monospace, monospace", fontSize: 11, color: C.muted }}>
+            Phase {phaseIdx + 1} of {PHASES.length} · {PHASES[phaseIdx].label}
           </span>
         )}
       </div>

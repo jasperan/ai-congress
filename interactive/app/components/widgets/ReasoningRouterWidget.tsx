@@ -151,20 +151,20 @@ const REASONING_DATA: Record<
 // ---------- Colors ----------
 
 const MODE_COLORS: Record<ReasoningMode, string> = {
-  direct: "#facc15",
-  cot: "#a78bfa",
-  react: "#22d3ee",
+  direct: "#746a58",
+  cot: "#6d5833",
+  react: "#4b4438",
 };
 
 const STEP_LABEL_COLORS: Record<string, string> = {
-  Thought: "#22d3ee",
-  Action: "#facc15",
-  Observation: "#4ade80",
-  Answer: "#a78bfa",
-  "Step 1": "#a78bfa",
-  "Step 2": "#a78bfa",
-  "Step 3": "#a78bfa",
-  "Step 4": "#a78bfa",
+  Thought: "#746a58",
+  Action: "#7a5522",
+  Observation: "#33643f",
+  Answer: "#6d5833",
+  "Step 1": "#625a4b",
+  "Step 2": "#625a4b",
+  "Step 3": "#625a4b",
+  "Step 4": "#625a4b",
 };
 
 // ---------- Helpers ----------
@@ -331,9 +331,9 @@ export default function ReasoningRouterWidget() {
   const H = 320;
   const classifierBox = { x: 260, y: 10, w: 160, h: 50 };
   const modeBoxes: Record<ReasoningMode, { x: number; y: number; w: number; h: number }> = {
-    direct: { x: 40, y: 220, w: 140, h: 50 },
-    cot: { x: 270, y: 220, w: 140, h: 50 },
-    react: { x: 500, y: 220, w: 140, h: 50 },
+    direct: { x: 24, y: 220, w: 152, h: 50 },
+    cot: { x: 264, y: 220, w: 152, h: 50 },
+    react: { x: 504, y: 220, w: 152, h: 50 },
   };
   const domainY = 130;
   const domainBox = { x: 270, y: domainY, w: 140, h: 40 };
@@ -342,8 +342,8 @@ export default function ReasoningRouterWidget() {
   const classification = query ? classifyQuery(query) : null;
 
   return (
-    <div className="widget-container ch4">
-      <div className="widget-label">Interactive &middot; Reasoning Router</div>
+    <div className="widget-container">
+      <div className="widget-label">Reasoning router</div>
 
       {/* Query Input */}
       <form onSubmit={handleSubmit} style={{ marginBottom: "1rem" }}>
@@ -355,17 +355,18 @@ export default function ReasoningRouterWidget() {
             placeholder="Type a query or choose a preset below..."
             style={{
               flex: 1,
-              fontFamily: "var(--font-mono, monospace)",
-              fontSize: "0.82rem",
-              padding: "0.5rem 0.75rem",
-              borderRadius: "6px",
-              border: "1px solid rgba(255,255,255,0.08)",
-              background: "rgba(0,0,0,0.3)",
-              color: "#e4e4e7",
+              fontFamily: "var(--font-mono), ui-monospace, monospace",
+              fontSize: "0.8125rem",
+              padding: "0 12px",
+              height: 32,
+              borderRadius: 8,
+              border: "1px solid var(--line)",
+              background: "var(--surface)",
+              color: "#24211c",
               outline: "none",
             }}
           />
-          <button type="submit" className="btn-mono" style={{ color: "#a78bfa" }}>
+          <button type="submit" className="btn-mono" style={{ color: "#6d5833" }}>
             Route
           </button>
           {isActive && (
@@ -391,14 +392,17 @@ export default function ReasoningRouterWidget() {
             className="btn-mono"
             onClick={() => handlePreset(p)}
             style={{
-              fontSize: "0.72rem",
               borderColor:
                 anim.mode === p.mode && anim.phase !== "idle"
-                  ? MODE_COLORS[p.mode]
+                  ? "var(--brass)"
                   : undefined,
               color:
                 anim.mode === p.mode && anim.phase !== "idle"
-                  ? MODE_COLORS[p.mode]
+                  ? "var(--ink)"
+                  : undefined,
+              background:
+                anim.mode === p.mode && anim.phase !== "idle"
+                  ? "var(--brass-soft)"
                   : undefined,
             }}
           >
@@ -410,35 +414,24 @@ export default function ReasoningRouterWidget() {
       {/* SVG Routing Diagram */}
       <div
         style={{
-          background: "rgba(0,0,0,0.25)",
-          borderRadius: "8px",
-          border: "1px solid rgba(255,255,255,0.06)",
-          padding: "0.75rem",
+          background: "var(--surface-2)",
+          borderRadius: 8,
+          border: "1px solid var(--line)",
+          padding: 12,
           marginBottom: "1.25rem",
           overflowX: "auto",
         }}
       >
         <svg
+          data-diagram
           ref={svgRef}
           viewBox={`0 0 ${W} ${H}`}
           width="100%"
-          style={{ maxHeight: 320, display: "block" }}
+          style={{ maxHeight: 320, maxWidth: 780, margin: "0 auto", display: "block", height: "auto" }}
         >
           <defs>
-            <filter id="glow-yellow">
-              <feGaussianBlur stdDeviation="4" result="blur" />
-              <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-            </filter>
-            <filter id="glow-purple">
-              <feGaussianBlur stdDeviation="4" result="blur" />
-              <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-            </filter>
-            <filter id="glow-cyan">
-              <feGaussianBlur stdDeviation="4" result="blur" />
-              <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-            </filter>
             <marker id="arrow-dim" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 0 L 10 5 L 0 10 z" fill="rgba(255,255,255,0.15)" />
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="rgba(36,33,28,0.10)" />
             </marker>
             {(["direct", "cot", "react"] as ReasoningMode[]).map((m) => (
               <marker key={m} id={`arrow-${m}`} viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -456,26 +449,22 @@ export default function ReasoningRouterWidget() {
             rx={8}
             fill={
               anim.phase === "classifying"
-                ? "rgba(167,139,250,0.15)"
-                : "rgba(255,255,255,0.04)"
+                ? "rgba(109,88,51,0.15)"
+                : "rgba(36,33,28,0.035)"
             }
             stroke={
-              anim.phase === "classifying" ? "#a78bfa" : "rgba(255,255,255,0.1)"
+              anim.phase === "classifying" ? "#6d5833" : "rgba(36,33,28,0.07)"
             }
             strokeWidth={anim.phase === "classifying" ? 2 : 1}
-          >
-            {anim.phase === "classifying" && (
-              <animate attributeName="opacity" values="0.7;1;0.7" dur="0.8s" repeatCount="indefinite" />
-            )}
-          </rect>
+          />
           <text
             x={classifierBox.x + classifierBox.w / 2}
             y={classifierBox.y + 22}
             textAnchor="middle"
-            fill="#e4e4e7"
+            fill="#24211c"
             fontSize={13}
             fontFamily="var(--font-mono, monospace)"
-            fontWeight={600}
+            fontWeight={500}
           >
             Query Classifier
           </text>
@@ -483,7 +472,7 @@ export default function ReasoningRouterWidget() {
             x={classifierBox.x + classifierBox.w / 2}
             y={classifierBox.y + 40}
             textAnchor="middle"
-            fill="#a1a1aa"
+            fill="#746a58"
             fontSize={10}
             fontFamily="var(--font-mono, monospace)"
           >
@@ -499,11 +488,11 @@ export default function ReasoningRouterWidget() {
             rx={6}
             fill={
               anim.domain
-                ? "rgba(167,139,250,0.1)"
-                : "rgba(255,255,255,0.02)"
+                ? "rgba(109,88,51,0.1)"
+                : "rgba(36,33,28,0.02)"
             }
             stroke={
-              anim.domain ? "#a78bfa" : "rgba(255,255,255,0.06)"
+              anim.domain ? "#6d5833" : "rgba(36,33,28,0.05)"
             }
             strokeWidth={1}
             opacity={anim.phase === "idle" ? 0.3 : 1}
@@ -512,10 +501,10 @@ export default function ReasoningRouterWidget() {
             x={domainBox.x + domainBox.w / 2}
             y={domainBox.y + 25}
             textAnchor="middle"
-            fill={anim.domain ? "#a78bfa" : "#a1a1aa"}
+            fill={anim.domain ? "#6d5833" : "#746a58"}
             fontSize={11}
             fontFamily="var(--font-mono, monospace)"
-            fontWeight={anim.domain ? 600 : 400}
+            fontWeight={anim.domain ? 500 : 400}
           >
             {anim.domain
               ? classification?.domainLabel ?? anim.domain
@@ -530,17 +519,13 @@ export default function ReasoningRouterWidget() {
             y2={domainBox.y}
             stroke={
               anim.phase !== "idle"
-                ? "rgba(167,139,250,0.5)"
-                : "rgba(255,255,255,0.08)"
+                ? "rgba(109,88,51,0.5)"
+                : "rgba(36,33,28,0.06)"
             }
             strokeWidth={1.5}
             markerEnd={anim.phase !== "idle" ? undefined : "url(#arrow-dim)"}
             strokeDasharray={anim.phase === "classifying" ? "4 4" : "none"}
-          >
-            {anim.phase === "classifying" && (
-              <animate attributeName="stroke-dashoffset" from="8" to="0" dur="0.4s" repeatCount="indefinite" />
-            )}
-          </line>
+          />
 
           {/* Mode Boxes + Arrows from Domain */}
           {(["direct", "cot", "react"] as ReasoningMode[]).map((m) => {
@@ -568,7 +553,7 @@ export default function ReasoningRouterWidget() {
                   stroke={
                     isChosen && phaseRouting
                       ? color
-                      : "rgba(255,255,255,0.06)"
+                      : "rgba(36,33,28,0.05)"
                   }
                   strokeWidth={isChosen && phaseRouting ? 2 : 1}
                   markerEnd={
@@ -600,29 +585,24 @@ export default function ReasoningRouterWidget() {
                   fill={
                     isChosen && phaseRouting
                       ? `${color}15`
-                      : "rgba(255,255,255,0.03)"
+                      : "rgba(36,33,28,0.03)"
                   }
                   stroke={
                     isChosen && phaseRouting
                       ? color
-                      : "rgba(255,255,255,0.08)"
+                      : "rgba(36,33,28,0.06)"
                   }
                   strokeWidth={isChosen && phaseRouting ? 2 : 1}
-                  opacity={phaseRouting && !isChosen ? 0.3 : 1}
-                  filter={
-                    isChosen && phaseRouting
-                      ? `url(#glow-${m === "direct" ? "yellow" : m === "cot" ? "purple" : "cyan"})`
-                      : undefined
-                  }
+                  opacity={phaseRouting && !isChosen ? 0.35 : 1}
                 />
                 <text
                   x={box.x + box.w / 2}
                   y={box.y + 22}
                   textAnchor="middle"
-                  fill={isChosen && phaseRouting ? color : "#e4e4e7"}
+                  fill={isChosen && phaseRouting ? color : "#24211c"}
                   fontSize={12}
                   fontFamily="var(--font-mono, monospace)"
-                  fontWeight={600}
+                  fontWeight={500}
                 >
                   {labels[m].name}
                 </text>
@@ -630,8 +610,8 @@ export default function ReasoningRouterWidget() {
                   x={box.x + box.w / 2}
                   y={box.y + 38}
                   textAnchor="middle"
-                  fill="#a1a1aa"
-                  fontSize={9}
+                  fill="#746a58"
+                  fontSize={11}
                   fontFamily="var(--font-mono, monospace)"
                 >
                   {labels[m].desc}
@@ -640,21 +620,6 @@ export default function ReasoningRouterWidget() {
             );
           })}
 
-          {/* Phase indicator pulse on classifier */}
-          {anim.phase === "classifying" && (
-            <circle
-              cx={classifierBox.x + classifierBox.w / 2}
-              cy={classifierBox.y + classifierBox.h / 2}
-              r={35}
-              fill="none"
-              stroke="#a78bfa"
-              strokeWidth={1}
-              opacity={0.4}
-            >
-              <animate attributeName="r" from="30" to="50" dur="0.8s" repeatCount="indefinite" />
-              <animate attributeName="opacity" from="0.4" to="0" dur="0.8s" repeatCount="indefinite" />
-            </circle>
-          )}
         </svg>
       </div>
 
@@ -662,20 +627,18 @@ export default function ReasoningRouterWidget() {
       {(anim.phase === "reasoning" || anim.phase === "done") && anim.mode && (
         <div
           style={{
-            background: "rgba(0,0,0,0.3)",
-            borderRadius: "8px",
-            border: `1px solid ${MODE_COLORS[anim.mode]}33`,
-            padding: "1rem",
+            background: "var(--surface)",
+            borderRadius: 8,
+            border: "1px solid var(--line)",
+            padding: 16,
           }}
         >
           <div
             style={{
-              fontFamily: "var(--font-mono, monospace)",
-              fontSize: "0.72rem",
-              textTransform: "uppercase",
-              letterSpacing: "0.08em",
-              color: MODE_COLORS[anim.mode],
-              marginBottom: "0.75rem",
+              fontFamily: "var(--font-mono), ui-monospace, monospace",
+              fontSize: "0.75rem",
+              color: "#746a58",
+              marginBottom: 12,
               display: "flex",
               alignItems: "center",
               gap: "0.5rem",
@@ -688,11 +651,10 @@ export default function ReasoningRouterWidget() {
                 borderRadius: "50%",
                 background: MODE_COLORS[anim.mode],
                 display: "inline-block",
-                boxShadow: `0 0 8px ${MODE_COLORS[anim.mode]}`,
               }}
             />
             {anim.mode === "direct"
-              ? "Direct Mode"
+              ? "Direct mode"
               : anim.mode === "cot"
               ? "Chain-of-Thought"
               : "ReAct Loop"}
@@ -702,7 +664,7 @@ export default function ReasoningRouterWidget() {
             {anim.steps.map((step, i) => {
               if (i > anim.visibleSteps) return null;
               const isCurrent = i === anim.visibleSteps && anim.phase === "reasoning";
-              const labelColor = STEP_LABEL_COLORS[step.label] ?? "#a1a1aa";
+              const labelColor = STEP_LABEL_COLORS[step.label] ?? "#746a58";
               const displayedContent = isCurrent
                 ? step.content.slice(0, anim.typedChars)
                 : i < anim.visibleSteps || anim.phase === "done"
@@ -721,9 +683,9 @@ export default function ReasoningRouterWidget() {
                 >
                   <span
                     style={{
-                      fontFamily: "var(--font-mono, monospace)",
-                      fontSize: "0.72rem",
-                      fontWeight: 600,
+                      fontFamily: "var(--font-mono), ui-monospace, monospace",
+                      fontSize: "0.75rem",
+                      fontWeight: 500,
                       color: labelColor,
                       minWidth: 80,
                       flexShrink: 0,
@@ -733,10 +695,10 @@ export default function ReasoningRouterWidget() {
                     {step.label === "Action" ? (
                       <span
                         style={{
-                          background: "rgba(250,204,21,0.12)",
+                          background: "rgba(150,105,43,0.12)",
                           padding: "1px 6px",
                           borderRadius: 4,
-                          border: "1px solid rgba(250,204,21,0.25)",
+                          border: "1px solid rgba(150,105,43,0.25)",
                         }}
                       >
                         {step.label}
@@ -744,10 +706,10 @@ export default function ReasoningRouterWidget() {
                     ) : step.label === "Observation" ? (
                       <span
                         style={{
-                          background: "rgba(74,222,128,0.1)",
+                          background: "rgba(51,100,63,0.1)",
                           padding: "1px 6px",
                           borderRadius: 4,
-                          border: "1px solid rgba(74,222,128,0.2)",
+                          border: "1px solid rgba(51,100,63,0.2)",
                         }}
                       >
                         {step.label}
@@ -758,9 +720,9 @@ export default function ReasoningRouterWidget() {
                   </span>
                   <span
                     style={{
-                      fontFamily: "var(--font-mono, monospace)",
+                      fontFamily: "var(--font-mono), ui-monospace, monospace",
                       fontSize: "0.8rem",
-                      color: "#e4e4e7",
+                      color: "#24211c",
                       lineHeight: 1.6,
                     }}
                   >
@@ -774,7 +736,6 @@ export default function ReasoningRouterWidget() {
                           background: MODE_COLORS[anim.mode!],
                           marginLeft: 1,
                           verticalAlign: "text-bottom",
-                          animation: "blink 0.8s infinite",
                         }}
                       />
                     )}
@@ -789,18 +750,18 @@ export default function ReasoningRouterWidget() {
               style={{
                 marginTop: "0.75rem",
                 paddingTop: "0.65rem",
-                borderTop: "1px solid rgba(255,255,255,0.06)",
-                fontFamily: "var(--font-mono, monospace)",
-                fontSize: "0.7rem",
-                color: "#a1a1aa",
+                borderTop: "1px solid var(--line)",
+                fontFamily: "var(--font-mono, ui-monospace, monospace)",
+                fontSize: "0.75rem",
+                color: "#746a58",
                 display: "flex",
                 alignItems: "center",
                 gap: "0.5rem",
               }}
             >
               <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                <circle cx="7" cy="7" r="6" stroke="#4ade80" strokeWidth="1.5" />
-                <path d="M4 7l2 2 4-4" stroke="#4ade80" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                <circle cx="7" cy="7" r="6" stroke="#33643f" strokeWidth="1.5" />
+                <path d="M4 7l2 2 4-4" stroke="#33643f" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
               Routing complete &middot; {anim.steps.length} step{anim.steps.length > 1 ? "s" : ""} &middot;{" "}
               {anim.mode === "direct"
@@ -827,7 +788,7 @@ export default function ReasoningRouterWidget() {
             [
               {
                 mode: "direct" as ReasoningMode,
-                label: "Direct Mode",
+                label: "Direct",
                 desc: "Simple factual queries routed to immediate answer generation. No intermediate steps needed.",
                 icon: "M3 7h18M3 12h12",
               },
@@ -848,10 +809,10 @@ export default function ReasoningRouterWidget() {
             <div
               key={mode}
               style={{
-                background: "rgba(255,255,255,0.02)",
-                border: "1px solid rgba(255,255,255,0.06)",
+                background: "var(--surface)",
+                border: "1px solid var(--line)",
                 borderRadius: 8,
-                padding: "0.75rem",
+                padding: 12,
               }}
             >
               <div
@@ -867,9 +828,9 @@ export default function ReasoningRouterWidget() {
                 </svg>
                 <span
                   style={{
-                    fontFamily: "var(--font-mono, monospace)",
+                    fontFamily: "var(--font-mono), ui-monospace, monospace",
                     fontSize: "0.75rem",
-                    fontWeight: 600,
+                    fontWeight: 500,
                     color: MODE_COLORS[mode],
                   }}
                 >
@@ -878,9 +839,9 @@ export default function ReasoningRouterWidget() {
               </div>
               <p
                 style={{
-                  fontFamily: "var(--font-mono, monospace)",
-                  fontSize: "0.68rem",
-                  color: "#a1a1aa",
+                  fontFamily: "var(--font-mono), ui-monospace, monospace",
+                  fontSize: "0.75rem",
+                  color: "#746a58",
                   lineHeight: 1.5,
                   margin: 0,
                 }}

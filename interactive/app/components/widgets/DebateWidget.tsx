@@ -272,21 +272,21 @@ const ROUNDS: RoundData[] = [
 /* ------------------------------------------------------------------ */
 
 const posColor = (p: Position) =>
-  p === "For" ? "#4ade80" : p === "Against" ? "#f43f5e" : "#a78bfa";
+  p === "For" ? "#33643f" : p === "Against" ? "#9a3f36" : "#6d5833";
 
 const posBg = (p: Position) =>
   p === "For"
-    ? "rgba(74,222,128,0.12)"
+    ? "rgba(51,100,63,0.07)"
     : p === "Against"
-      ? "rgba(244,63,94,0.12)"
-      : "rgba(167,139,250,0.12)";
+      ? "rgba(127,50,43,0.06)"
+      : "rgba(175,146,93,0.10)";
 
 const posBorder = (p: Position) =>
   p === "For"
-    ? "rgba(74,222,128,0.25)"
+    ? "rgba(51,100,63,0.22)"
     : p === "Against"
-      ? "rgba(244,63,94,0.25)"
-      : "rgba(167,139,250,0.25)";
+      ? "rgba(127,50,43,0.22)"
+      : "rgba(175,146,93,0.28)";
 
 /* ------------------------------------------------------------------ */
 /*  Sub-components                                                     */
@@ -307,7 +307,7 @@ function ConvictionBar({
         style={{
           flex: 1,
           height: 6,
-          background: "rgba(255,255,255,0.06)",
+          background: "rgba(36,33,28,0.05)",
           borderRadius: 3,
           overflow: "hidden",
         }}
@@ -316,19 +316,17 @@ function ConvictionBar({
           style={{
             width: `${value}%`,
             height: "100%",
-            background: isDevil
-              ? "linear-gradient(90deg, #f43f5e, #f472b6)"
-              : `linear-gradient(90deg, ${color}, ${color}88)`,
+            background: isDevil ? "#9a3f36" : color,
             borderRadius: 3,
-            transition: "width 0.8s cubic-bezier(0.4, 0, 0.2, 1)",
+            transition: "width 400ms cubic-bezier(0.22, 1, 0.36, 1)",
           }}
         />
       </div>
       <span
         style={{
           fontFamily: "var(--font-mono, monospace)",
-          fontSize: "0.72rem",
-          color: isDevil ? "#f472b6" : color,
+          fontSize: "0.75rem",
+          color: isDevil ? "#7f322b" : color,
           minWidth: 36,
           textAlign: "right",
         }}
@@ -341,22 +339,22 @@ function ConvictionBar({
 
 function ArgumentBlock({ argument }: { argument: ToulminArgument }) {
   const rows: { label: string; value: string; color: string }[] = [
-    { label: "Claim", value: argument.claim, color: "#e4e4e7" },
-    { label: "Evidence", value: argument.evidence, color: "#a1a1aa" },
-    { label: "Warrant", value: argument.warrant, color: "#71717a" },
+    { label: "Claim", value: argument.claim, color: "#24211c" },
+    { label: "Evidence", value: argument.evidence, color: "#746a58" },
+    { label: "Warrant", value: argument.warrant, color: "#746a58" },
   ];
   if (argument.qualifier) {
     rows.push({
       label: "Qualifier",
       value: argument.qualifier,
-      color: "#a78bfa",
+      color: "#6d5833",
     });
   }
   if (argument.rebuttal) {
     rows.push({
       label: "Rebuttal",
       value: argument.rebuttal,
-      color: "#f472b6",
+      color: "#7f322b",
     });
   }
 
@@ -367,11 +365,10 @@ function ArgumentBlock({ argument }: { argument: ToulminArgument }) {
           <span
             style={{
               fontFamily: "var(--font-mono, monospace)",
-              fontSize: "0.65rem",
+              fontSize: "0.75rem",
               color: r.color,
               minWidth: 56,
-              textTransform: "uppercase",
-              letterSpacing: "0.05em",
+              letterSpacing: "0",
               paddingTop: 1,
               flexShrink: 0,
             }}
@@ -381,7 +378,7 @@ function ArgumentBlock({ argument }: { argument: ToulminArgument }) {
           <span
             style={{
               fontSize: "0.78rem",
-              color: "#b4b4bc",
+              color: "#625a4b",
               lineHeight: 1.5,
             }}
           >
@@ -408,18 +405,15 @@ function AgentCard({
       style={{
         flex: "1 1 0",
         minWidth: 220,
-        background: isDevil
-          ? "rgba(244,63,94,0.06)"
-          : "rgba(255,255,255,0.02)",
-        border: `1px solid ${isDevil ? "rgba(244,63,94,0.3)" : "rgba(255,255,255,0.08)"}`,
+        background: isDevil ? "rgba(127,50,43,0.04)" : "var(--surface)",
+        border: `1px solid ${isDevil ? "rgba(127,50,43,0.28)" : "var(--line)"}`,
         borderRadius: 10,
-        padding: "1rem",
+        padding: 16,
         display: "flex",
         flexDirection: "column",
         gap: 10,
-        transition: "all 0.4s ease",
+        transition: "opacity 140ms cubic-bezier(0.22, 1, 0.36, 1)",
         opacity: animating ? 0.6 : 1,
-        transform: animating ? "translateY(4px)" : "translateY(0)",
       }}
     >
       {/* Header */}
@@ -434,23 +428,22 @@ function AgentCard({
           style={{
             fontFamily: "var(--font-mono, monospace)",
             fontSize: "0.82rem",
-            color: isDevil ? "#f472b6" : "#e4e4e7",
-            fontWeight: 600,
+            color: isDevil ? "#7f322b" : "#24211c",
+            fontWeight: 500,
           }}
         >
           {agent.displayName}
         </span>
         <span
           style={{
-            fontSize: "0.68rem",
+            fontSize: "0.75rem",
             fontFamily: "var(--font-mono, monospace)",
             color,
             background: posBg(agent.position),
             border: `1px solid ${posBorder(agent.position)}`,
             padding: "2px 8px",
             borderRadius: 4,
-            textTransform: "uppercase",
-            letterSpacing: "0.05em",
+            letterSpacing: "0",
           }}
         >
           {agent.position}
@@ -461,16 +454,15 @@ function AgentCard({
       {isDevil && (
         <div
           style={{
-            fontSize: "0.68rem",
+            fontSize: "0.75rem",
             fontFamily: "var(--font-mono, monospace)",
-            color: "#f472b6",
-            background: "rgba(244,63,94,0.1)",
-            border: "1px solid rgba(244,63,94,0.25)",
+            color: "#7f322b",
+            background: "rgba(154,63,54,0.1)",
+            border: "1px solid rgba(154,63,54,0.25)",
             borderRadius: 4,
             padding: "3px 8px",
             textAlign: "center",
-            letterSpacing: "0.05em",
-            textTransform: "uppercase",
+            letterSpacing: "0",
           }}
         >
           Devil&apos;s Advocate
@@ -481,12 +473,11 @@ function AgentCard({
       <div>
         <div
           style={{
-            fontSize: "0.68rem",
-            color: "#71717a",
+            fontSize: "0.75rem",
+            color: "#746a58",
             fontFamily: "var(--font-mono, monospace)",
             marginBottom: 4,
-            textTransform: "uppercase",
-            letterSpacing: "0.05em",
+            letterSpacing: "0",
           }}
         >
           Conviction
@@ -501,22 +492,10 @@ function AgentCard({
       {/* Toulmin structure */}
       <div
         style={{
-          borderTop: "1px solid rgba(255,255,255,0.06)",
+          borderTop: "1px solid rgba(36,33,28,0.05)",
           paddingTop: 8,
         }}
       >
-        <div
-          style={{
-            fontSize: "0.65rem",
-            color: "#52525b",
-            fontFamily: "var(--font-mono, monospace)",
-            textTransform: "uppercase",
-            letterSpacing: "0.08em",
-            marginBottom: 6,
-          }}
-        >
-          Toulmin Structure
-        </div>
         <ArgumentBlock argument={agent.argument} />
       </div>
     </div>
@@ -526,10 +505,10 @@ function AgentCard({
 function ConsensusMeter({ value }: { value: number }) {
   const barColor =
     value < 33
-      ? "#f43f5e"
+      ? "#9a3f36"
       : value < 66
-        ? "#facc15"
-        : "#4ade80";
+        ? "#96692b"
+        : "#33643f";
 
   return (
     <div>
@@ -544,20 +523,19 @@ function ConsensusMeter({ value }: { value: number }) {
         <span
           style={{
             fontFamily: "var(--font-mono, monospace)",
-            fontSize: "0.72rem",
-            color: "#a1a1aa",
-            textTransform: "uppercase",
-            letterSpacing: "0.08em",
+            fontSize: "0.75rem",
+            color: "#746a58",
+            letterSpacing: "0",
           }}
         >
-          Consensus Level
+          Consensus level
         </span>
         <span
           style={{
             fontFamily: "var(--font-mono, monospace)",
             fontSize: "0.82rem",
             color: barColor,
-            fontWeight: 600,
+            fontWeight: 500,
           }}
         >
           {value}%
@@ -566,7 +544,7 @@ function ConsensusMeter({ value }: { value: number }) {
       <div
         style={{
           height: 8,
-          background: "rgba(255,255,255,0.06)",
+          background: "rgba(36,33,28,0.05)",
           borderRadius: 4,
           overflow: "hidden",
         }}
@@ -575,9 +553,9 @@ function ConsensusMeter({ value }: { value: number }) {
           style={{
             width: `${value}%`,
             height: "100%",
-            background: `linear-gradient(90deg, ${barColor}cc, ${barColor})`,
+            background: barColor,
             borderRadius: 4,
-            transition: "width 0.8s cubic-bezier(0.4, 0, 0.2, 1)",
+            transition: "width 400ms cubic-bezier(0.22, 1, 0.36, 1)",
           }}
         />
       </div>
@@ -586,9 +564,9 @@ function ConsensusMeter({ value }: { value: number }) {
           display: "flex",
           justifyContent: "space-between",
           marginTop: 4,
-          fontSize: "0.62rem",
+          fontSize: "0.75rem",
           fontFamily: "var(--font-mono, monospace)",
-          color: "#52525b",
+          color: "#746a58",
         }}
       >
         <span>Disagreement</span>
@@ -609,21 +587,16 @@ function DepthIndicator({ round, total }: { round: number; total: number }) {
             width: 24,
             height: 4,
             borderRadius: 2,
-            background:
-              i < round
-                ? "linear-gradient(90deg, #4ade80, #86efac)"
-                : i === round
-                  ? "rgba(74,222,128,0.4)"
-                  : "rgba(255,255,255,0.06)",
-            transition: "background 0.5s ease",
+            background: i < round ? "#6d5833" : i === round ? "rgba(109,88,51,0.45)" : "var(--surface-3)",
+            transition: "background-color 140ms cubic-bezier(0.22, 1, 0.36, 1)",
           }}
         />
       ))}
       <span
         style={{
           fontFamily: "var(--font-mono, monospace)",
-          fontSize: "0.65rem",
-          color: "#71717a",
+          fontSize: "0.75rem",
+          color: "#746a58",
           marginLeft: 6,
         }}
       >
@@ -673,35 +646,35 @@ export default function DebateWidget() {
 
   if (!mounted) {
     return (
-      <div className="widget-container ch3">
-        <div className="widget-label">Interactive - Multi-Round Debate</div>
+      <div className="widget-container">
+        <div className="widget-label">Multi-round debate</div>
         <div
           style={{
             height: 400,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            color: "#52525b",
+            color: "#746a58",
             fontFamily: "var(--font-mono, monospace)",
             fontSize: "0.8rem",
           }}
         >
-          Loading debate simulation...
+          Loading the rounds
         </div>
       </div>
     );
   }
 
   return (
-    <div className="widget-container ch3">
-      <div className="widget-label">Interactive - Multi-Round Debate</div>
+    <div className="widget-container">
+      <div className="widget-label">Multi-round debate</div>
 
       {/* Topic */}
       <div
         style={{
           fontSize: "1.1rem",
-          fontWeight: 600,
-          color: "#e4e4e7",
+          fontWeight: 500,
+          color: "#24211c",
           marginBottom: 4,
           lineHeight: 1.4,
         }}
@@ -710,9 +683,9 @@ export default function DebateWidget() {
       </div>
       <div
         style={{
-          fontSize: "0.72rem",
+          fontSize: "0.75rem",
           fontFamily: "var(--font-mono, monospace)",
-          color: "#52525b",
+          color: "#746a58",
           marginBottom: 16,
         }}
       >
@@ -734,8 +707,8 @@ export default function DebateWidget() {
           style={{
             fontFamily: "var(--font-mono, monospace)",
             fontSize: "0.78rem",
-            color: currentRound.devilsAdvocateIndex !== null ? "#f472b6" : "#4ade80",
-            fontWeight: 600,
+            color: currentRound.devilsAdvocateIndex !== null ? "#7f322b" : "#33643f",
+            fontWeight: 500,
           }}
         >
           {currentRound.label}
@@ -746,10 +719,10 @@ export default function DebateWidget() {
       {/* Pressure prompt */}
       <div
         style={{
-          background: "rgba(0,0,0,0.3)",
-          border: "1px solid rgba(255,255,255,0.06)",
+          background: "var(--surface-2)",
+          border: "1px solid var(--line)",
           borderRadius: 8,
-          padding: "10px 14px",
+          padding: "12px 16px",
           marginBottom: 16,
           display: "flex",
           gap: 10,
@@ -759,10 +732,9 @@ export default function DebateWidget() {
         <span
           style={{
             fontFamily: "var(--font-mono, monospace)",
-            fontSize: "0.65rem",
-            color: currentRound.devilsAdvocateIndex !== null ? "#f472b6" : "#4ade80",
-            textTransform: "uppercase",
-            letterSpacing: "0.08em",
+            fontSize: "0.75rem",
+            color: currentRound.devilsAdvocateIndex !== null ? "#7f322b" : "#33643f",
+            letterSpacing: "0",
             flexShrink: 0,
             paddingTop: 1,
           }}
@@ -771,10 +743,9 @@ export default function DebateWidget() {
         </span>
         <span
           style={{
-            fontSize: "0.78rem",
-            color: "#a1a1aa",
+            fontSize: "0.8125rem",
+            color: "#625a4b",
             lineHeight: 1.5,
-            fontStyle: "italic",
           }}
         >
           {currentRound.pressurePrompt}
@@ -807,21 +778,20 @@ export default function DebateWidget() {
       {expandedAgent !== null && currentRound.agents[expandedAgent] && (
         <div
           style={{
-            background: "rgba(0,0,0,0.25)",
-            border: "1px solid rgba(255,255,255,0.06)",
+            background: "var(--surface-2)",
+            border: "1px solid rgba(36,33,28,0.05)",
             borderRadius: 8,
             padding: "12px 16px",
             marginBottom: 16,
-            transition: "all 0.3s ease",
+            transition: "background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1)",
           }}
         >
           <div
             style={{
               fontFamily: "var(--font-mono, monospace)",
               fontSize: "0.7rem",
-              color: "#71717a",
-              textTransform: "uppercase",
-              letterSpacing: "0.08em",
+              color: "#746a58",
+              letterSpacing: "0",
               marginBottom: 8,
             }}
           >
@@ -837,20 +807,20 @@ export default function DebateWidget() {
             {(() => {
               const a = currentRound.agents[expandedAgent].argument;
               const items = [
-                { k: "CLAIM", v: a.claim, c: "#e4e4e7" },
-                { k: "EVIDENCE", v: a.evidence, c: "#a1a1aa" },
-                { k: "WARRANT", v: a.warrant, c: "#71717a" },
+                { k: "CLAIM", v: a.claim, c: "#24211c" },
+                { k: "EVIDENCE", v: a.evidence, c: "#746a58" },
+                { k: "WARRANT", v: a.warrant, c: "#746a58" },
               ];
-              if (a.qualifier) items.push({ k: "QUALIFIER", v: a.qualifier, c: "#a78bfa" });
-              if (a.rebuttal) items.push({ k: "REBUTTAL", v: a.rebuttal, c: "#f472b6" });
+              if (a.qualifier) items.push({ k: "QUALIFIER", v: a.qualifier, c: "#6d5833" });
+              if (a.rebuttal) items.push({ k: "REBUTTAL", v: a.rebuttal, c: "#7f322b" });
               return items.map((item) => (
                 <div key={item.k}>
                   <span
                     style={{
                       fontFamily: "var(--font-mono, monospace)",
-                      fontSize: "0.65rem",
+                      fontSize: "0.75rem",
                       color: item.c,
-                      letterSpacing: "0.06em",
+                      letterSpacing: 0,
                     }}
                   >
                     {item.k}:
@@ -858,7 +828,7 @@ export default function DebateWidget() {
                   <p
                     style={{
                       fontSize: "0.82rem",
-                      color: "#b4b4bc",
+                      color: "#625a4b",
                       margin: "2px 0 0 0",
                       lineHeight: 1.6,
                     }}
@@ -912,7 +882,7 @@ export default function DebateWidget() {
               cursor: isLastRound || animating ? "not-allowed" : "pointer",
             }}
           >
-            {isLastRound ? "Debate Complete" : `Next Round (${roundIndex + 2}/${ROUNDS.length})`}
+            {isLastRound ? "Debate Complete" : `Next round (${roundIndex + 2}/${ROUNDS.length})`}
           </button>
         </div>
 
@@ -931,15 +901,15 @@ export default function DebateWidget() {
                   borderRadius: "50%",
                   background: isCurrent
                     ? hasDevil
-                      ? "#f472b6"
-                      : "#4ade80"
+                      ? "#7f322b"
+                      : "#33643f"
                     : isPast
-                      ? "rgba(74,222,128,0.4)"
-                      : "rgba(255,255,255,0.08)",
+                      ? "rgba(51,100,63,0.4)"
+                      : "rgba(36,33,28,0.06)",
                   border: isCurrent
-                    ? `2px solid ${hasDevil ? "#f472b6" : "#4ade80"}`
+                    ? `2px solid ${hasDevil ? "#7f322b" : "#33643f"}`
                     : "2px solid transparent",
-                  transition: "all 0.4s ease",
+                  transition: "background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1)",
                 }}
                 title={r.label}
               />
@@ -953,8 +923,8 @@ export default function DebateWidget() {
         <div
           style={{
             marginTop: 16,
-            background: "rgba(74,222,128,0.06)",
-            border: "1px solid rgba(74,222,128,0.2)",
+            background: "rgba(51,100,63,0.06)",
+            border: "1px solid rgba(51,100,63,0.2)",
             borderRadius: 8,
             padding: "12px 16px",
           }}
@@ -963,17 +933,16 @@ export default function DebateWidget() {
             style={{
               fontFamily: "var(--font-mono, monospace)",
               fontSize: "0.7rem",
-              color: "#4ade80",
-              textTransform: "uppercase",
-              letterSpacing: "0.08em",
+              color: "#33643f",
+              letterSpacing: "0",
               marginBottom: 6,
             }}
           >
             Debate Concluded - Consensus Reached
           </div>
-          <div style={{ fontSize: "0.82rem", color: "#b4b4bc", lineHeight: 1.6 }}>
+          <div style={{ fontSize: "0.82rem", color: "#625a4b", lineHeight: 1.6 }}>
             After 4 rounds of structured argumentation with adversarial testing,
-            the congress converged at <strong style={{ color: "#4ade80" }}>74% consensus</strong> in
+            the congress converged at <strong style={{ color: "#33643f" }}>74% consensus</strong> in
             favor of risk-proportional, internationally coordinated AI regulation.
             The devil&apos;s advocate protocol in Round 3 temporarily reduced consensus
             but ultimately strengthened the final position.
