@@ -3,6 +3,8 @@
   // Question-Reframing Warning, Unresolved Questions, Recommended Next Steps,
   // Steelmanned Dissent, Final Positions (with evidence alignment), and the
   // Weighted Majority winner, plus Round-2 engagement compliance stats.
+  import Icon from '../ui/Icon.svelte'
+
   export let result = null
 
   $: verdict = result?.verdict || ''
@@ -25,33 +27,38 @@
       ? Math.round((engagement.compliant / engagement.total) * 100)
       : null
 
-  // Evidence alignment badge color
-  function alignmentColor(score) {
+  // Evidence alignment reads as a state, not a colour
+  function alignmentState(score) {
     if (score == null) return ''
-    if (score >= 0.7) return 'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-300 border-success-300 dark:border-success-800'
-    if (score >= 0.4) return 'bg-warning-100 text-warning-700 dark:bg-warning-900/30 dark:text-warning-300 border-warning-300 dark:border-warning-800'
-    return 'bg-danger-100 text-danger-700 dark:bg-danger-900/30 dark:text-danger-300 border-danger-300 dark:border-danger-800'
+    if (score >= 0.7) return 'state-ok'
+    if (score >= 0.4) return 'state-warn'
+    return 'state-alert'
   }
 
   function roundLabel(name) {
-    return { round1: 'Round 1 — Independent Analysis', round2: 'Round 2 — Cross-Examination', round3: 'Round 3 — Final Position', steelman: 'Steelmanned Dissent' }[name] || name
+    return { round1: 'Round 1 — Independent analysis', round2: 'Round 2 — Cross-examination', round3: 'Round 3 — Final position', steelman: 'Steelmanned dissent' }[name] || name
   }
 </script>
 
 <div class="space-y-6">
   <!-- Verdict header -->
-  <div class="flex items-center justify-between flex-wrap gap-2">
-    <h3 class="text-lg font-bold text-text-primary dark:text-text-primary">
-      🏛️ Council Verdict
-    </h3>
-    <div class="flex items-center space-x-2">
+  <div class="flex items-end justify-between flex-wrap gap-3">
+    <div>
+      <p class="eyebrow">Council verdict</p>
+      <h3 class="display text-2xl text-ink mt-1">The chamber ruled.</h3>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
       {#if metadata.evidence_grounded}
-        <span class="text-xs px-2 py-0.5 rounded-full bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800 font-medium">
-          🌐 evidence-grounded
+        <span class="state state-brass">
+          <Icon name="globe" size={12} />
+          evidence-grounded
         </span>
       {/if}
       {#if compliancePct !== null}
-        <span class="text-xs px-2 py-0.5 rounded-full {compliancePct === 100 ? 'bg-success-50 dark:bg-success-900/30 text-success-700 dark:text-success-300 border border-success-200 dark:border-success-800' : 'bg-warning-50 dark:bg-warning-900/30 text-warning-700 dark:text-warning-300 border border-warning-200 dark:border-warning-800'} font-medium" title="Round-2 protocol compliance: each member must engage ≥ {engagement?.min_peers} peers by name">
+        <span
+          class="state {compliancePct === 100 ? 'state-ok' : 'state-warn'}"
+          title="Round-2 protocol compliance: each member must engage ≥ {engagement?.min_peers} peers by name"
+        >
           {compliancePct}% engaged{engagement?.re_prompted ? ` · ${engagement.re_prompted} re-prompted` : ''}
         </span>
       {/if}
@@ -60,135 +67,170 @@
 
   <!-- Question-Reframing Warning -->
   {#if restateWarning}
-    <div class="rounded-xl border border-warning-300 dark:border-warning-700 bg-warning-50 dark:bg-warning-900/20 p-4 space-y-2">
-      <h4 class="text-sm font-semibold text-warning-800 dark:text-warning-300">⚠️ Question-Reframing Warning</h4>
-      <p class="text-sm text-warning-800 dark:text-warning-200">{restateWarning}</p>
+    <section class="border-l-2 border-warn pl-4 space-y-2" aria-label="Question-reframing warning">
+      <h4 class="text-sm font-medium text-ink flex items-center gap-2">
+        <Icon name="alert" />
+        Question-reframing warning
+      </h4>
+      <p class="text-sm text-ink-2 leading-relaxed">{restateWarning}</p>
       {#if alternativeFramings.length > 0}
-        <div class="pt-1 space-y-1">
-          <p class="text-xs font-medium text-warning-700 dark:text-warning-400">Alternative framings proposed:</p>
-          {#each alternativeFramings as r}
-            <p class="text-sm text-warning-800 dark:text-warning-200">
-              <span class="font-semibold">{r.agent}:</span> {r.alt_framing}
-            </p>
+        <ol class="record">
+          {#each alternativeFramings as r, i}
+            <li>
+              <span class="record-num">{String(i + 1).padStart(2, '0')}</span>
+              <p class="text-sm text-ink-2">
+                <span class="text-ink">{r.agent}</span> — {r.alt_framing}
+              </p>
+            </li>
           {/each}
-        </div>
+        </ol>
       {/if}
-    </div>
+    </section>
   {/if}
 
-  <!-- Unresolved Questions -->
-  {#if verdict}
-    <div class="card p-4 space-y-2">
-      <h4 class="text-sm font-bold text-text-primary dark:text-text-primary">Unresolved Questions</h4>
-      {#if verdict.includes('## Unresolved Questions')}
-        <p class="text-sm text-text-secondary dark:text-text-tertiary whitespace-pre-wrap">{verdict}</p>
+  <!-- Unresolved questions / verdict body -->
+  <section class="panel" aria-label="Unresolved questions">
+    <div class="panel-head">
+      <h4 class="text-sm font-medium text-ink">Unresolved questions</h4>
+    </div>
+    <div class="p-5">
+      {#if verdict}
+        {#if verdict.includes('## Unresolved Questions')}
+          <p class="text-sm text-ink-2 whitespace-pre-wrap leading-relaxed">{verdict}</p>
+        {:else}
+          <p class="text-sm text-ink-2 whitespace-pre-wrap leading-relaxed">{finalAnswer}</p>
+        {/if}
       {:else}
-        <p class="text-sm text-text-secondary dark:text-text-tertiary whitespace-pre-wrap">{finalAnswer}</p>
+        <p class="text-sm text-ink-3">No verdict returned.</p>
       {/if}
     </div>
-  {:else}
-    <p class="text-sm text-text-secondary dark:text-text-tertiary">(no verdict returned)</p>
+  </section>
+
+  <!-- Weighted majority: the outcome, given the room -->
+  {#if finalAnswer}
+    <section class="panel border-l-2 border-brass" aria-label="Weighted majority">
+      <div class="panel-head">
+        <h4 class="text-sm font-medium text-ink flex items-center gap-2">
+          <Icon name="scale" />
+          Weighted majority
+        </h4>
+        <span class="figure text-sm text-brass">{Math.round(confidence * 100)}%</span>
+      </div>
+      <div class="p-5">
+        <p class="text-sm text-ink whitespace-pre-wrap leading-relaxed">{finalAnswer}</p>
+        {#if dissentReport}
+          <p class="meta mt-3">
+            Round-1 agreement {Math.round((dissentReport.agreement_ratio || 0) * 100)}% — consensus ranking is placed last, because where the council disagrees matters more than where it agrees.
+          </p>
+        {/if}
+      </div>
+    </section>
   {/if}
 
-  <!-- Steelmanned Dissent -->
+  <!-- Steelmanned dissent -->
   {#if steelman && steelman.length > 0}
-    <div class="card p-4 space-y-2">
-      <h4 class="text-sm font-bold text-text-primary dark:text-text-primary">💥 Steelmanned Dissent</h4>
-      <p class="text-xs text-text-secondary dark:text-text-tertiary">
-        Premature consensus detected after Round 1 — these members were forced to argue the strongest opposing view.
+    <section class="panel" aria-label="Steelmanned dissent">
+      <div class="panel-head">
+        <h4 class="text-sm font-medium text-ink">Steelmanned dissent</h4>
+        <span class="meta">forced opposition after round 1</span>
+      </div>
+      <p class="px-5 pt-4 text-xs text-ink-3 leading-relaxed">
+        Premature consensus was detected, so these members had to argue the strongest opposing view.
       </p>
-      {#each steelman as item}
-        <div class="rounded-lg bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 p-3">
-          <p class="text-xs font-semibold text-primary-600 dark:text-primary-400 mb-1">
-            {item.agent || item.role || item.model}
-          </p>
-          <p class="text-sm text-text-primary dark:text-text-primary whitespace-pre-wrap">{item.response}</p>
-        </div>
-      {/each}
-    </div>
+      <ol class="record px-5 py-2">
+        {#each steelman as item, i}
+          <li>
+            <span class="record-num">{String(i + 1).padStart(2, '0')}</span>
+            <div class="min-w-0">
+              <p class="text-xs text-ink">{item.agent || item.role || item.model}</p>
+              <p class="text-sm text-ink-2 whitespace-pre-wrap leading-relaxed mt-1">{item.response}</p>
+            </div>
+          </li>
+        {/each}
+      </ol>
+    </section>
   {/if}
 
   <!-- Dissent report -->
   {#if dissentReport}
-    <div class="card p-4">
-      <h4 class="text-sm font-bold text-text-primary dark:text-text-primary mb-2">Round-1 Agreement</h4>
-      <p class="text-sm text-text-secondary dark:text-text-tertiary">
-        {Math.round((dissentReport.agreement_ratio || 0) * 100)}% agreement
-        {dissentReport.method ? ` (method: ${dissentReport.method})` : ''}
-        {dissentReport.premature ? ' · ⚠️ premature consensus' : ''}
-      </p>
-    </div>
+    <p class="meta">
+      Round-1 agreement {Math.round((dissentReport.agreement_ratio || 0) * 100)}%{dissentReport.method ? ` · method ${dissentReport.method}` : ''}{dissentReport.premature ? ' · premature consensus' : ''}
+    </p>
   {/if}
 
-  <!-- Final Positions -->
+  <!-- Final positions -->
   {#if finalPositions.length > 0}
-    <div class="card p-4 space-y-3">
-      <h4 class="text-sm font-bold text-text-primary dark:text-text-primary">Final Positions (Round 3)</h4>
-      {#each finalPositions as pos, i}
-        {#if pos.success}
-          <div class="rounded-lg bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 p-3">
-            <div class="flex items-center justify-between flex-wrap gap-2 mb-1">
-              <p class="text-xs font-semibold text-primary-600 dark:text-primary-400">
-                {pos.agent || pos.role || pos.model}
-                {#if pos.model && pos.model !== (pos.agent || '').split('@')[1]}
-                  <span class="text-text-tertiary font-normal">({pos.model})</span>
-                {/if}
-              </p>
-              {#if pos.evidence_alignment != null}
-                <span class="text-[10px] px-2 py-0.5 rounded-full border font-medium {alignmentColor(pos.evidence_alignment)}">
-                  evidence {Math.round(pos.evidence_alignment * 100)}%
-                </span>
-              {/if}
-            </div>
-            <p class="text-sm text-text-primary dark:text-text-primary whitespace-pre-wrap">{pos.response}</p>
-          </div>
-        {/if}
-      {/each}
-    </div>
-  {/if}
-
-  <!-- Weighted Majority -->
-  {#if finalAnswer}
-    <div class="rounded-xl border border-success-300 dark:border-success-800 bg-success-50 dark:bg-success-900/20 p-4">
-      <div class="flex items-center justify-between flex-wrap gap-2">
-        <h4 class="text-sm font-bold text-success-800 dark:text-success-300">🏛️ Weighted Majority</h4>
-        <span class="badge bg-success-500 text-white px-3 py-1">
-          {Math.round(confidence * 100)}% confidence
-        </span>
+    <section class="panel" aria-label="Final positions">
+      <div class="panel-head">
+        <h4 class="text-sm font-medium text-ink">Final positions · round 3</h4>
+        <span class="meta">{finalPositions.filter(p => p.success).length} submitted</span>
       </div>
-      <p class="text-sm text-success-900 dark:text-success-100 mt-2 whitespace-pre-wrap">{finalAnswer}</p>
-      {#if dissentReport}
-        <p class="text-xs text-success-700 dark:text-success-300 mt-2 italic">
-          Round-1 agreement {Math.round((dissentReport.agreement_ratio || 0) * 100)}% — consensus ranking placed last because the council's disagreements matter more than where it agrees.
-        </p>
-      {/if}
-    </div>
-  {/if}
-
-  <!-- Rounds transcript -->
-  {#if rounds && rounds.length > 0}
-    <div class="card p-4 space-y-4">
-      <h4 class="text-sm font-bold text-text-primary dark:text-text-primary">Debate Transcript</h4>
-      {#each rounds as round}
-        <div class="space-y-2">
-          <h5 class="text-xs font-semibold text-text-secondary dark:text-text-tertiary uppercase tracking-wide">{roundLabel(round.name)}</h5>
-          {#each round.outputs as o}
-            {#if o.success}
-              <div class="rounded-lg bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700 p-2.5">
-                <div class="flex items-center justify-between flex-wrap gap-1">
-                  <p class="text-[11px] font-semibold text-text-secondary dark:text-text-tertiary">{o.agent}</p>
-                  {#if o.engagement}
-                    <span class="text-[10px] px-1.5 py-0.5 rounded-full border font-medium {o.engagement.compliant ? 'bg-success-50 dark:bg-success-900/30 text-success-700 dark:text-success-300 border-success-200 dark:border-success-800' : 'bg-danger-50 dark:bg-danger-900/30 text-danger-700 dark:text-danger-300 border-danger-200 dark:border-danger-800'}">
-                      {o.engagement.compliant ? '✓ engaged' : '✗ not engaged'}{o.engagement.re_prompted ? ' · re-prompted' : ''}
+      <ol class="record px-5 py-2">
+        {#each finalPositions as pos, i}
+          {#if pos.success}
+            <li>
+              <span class="record-num">{String(i + 1).padStart(2, '0')}</span>
+              <div class="min-w-0">
+                <div class="flex items-baseline justify-between gap-2 flex-wrap">
+                  <p class="text-xs text-ink">
+                    {pos.agent || pos.role || pos.model}
+                    {#if pos.model && pos.model !== (pos.agent || '').split('@')[1]}
+                      <span class="text-ink-3">({pos.model})</span>
+                    {/if}
+                  </p>
+                  {#if pos.evidence_alignment != null}
+                    <span class="state {alignmentState(pos.evidence_alignment)}">
+                      evidence {Math.round(pos.evidence_alignment * 100)}%
                     </span>
                   {/if}
                 </div>
-                <p class="text-sm text-text-primary dark:text-text-primary mt-1 whitespace-pre-wrap">{o.response}</p>
+                <p class="text-sm text-ink-2 whitespace-pre-wrap leading-relaxed mt-1">{pos.response}</p>
               </div>
-            {/if}
-          {/each}
-        </div>
-      {/each}
-    </div>
+            </li>
+          {/if}
+        {/each}
+      </ol>
+    </section>
+  {/if}
+
+  <!-- Debate transcript, as a bound record -->
+  {#if rounds && rounds.length > 0}
+    <section class="panel" aria-label="Debate transcript">
+      <div class="panel-head">
+        <h4 class="text-sm font-medium text-ink">Debate transcript</h4>
+        <span class="meta">{rounds.length} rounds</span>
+      </div>
+
+      <div class="px-5 py-4 space-y-6">
+        {#each rounds as round, ri}
+          <div>
+            <div class="flex items-baseline justify-between gap-2 pb-2">
+              <p class="text-xs font-medium text-ink">{roundLabel(round.name)}</p>
+              <span class="figure-s text-ink-3">round {ri + 1}</span>
+            </div>
+            <ol class="record">
+              {#each round.outputs as o, oi}
+                {#if o.success}
+                  <li>
+                    <span class="record-num">{String(oi + 1).padStart(2, '0')}</span>
+                    <div class="min-w-0">
+                      <div class="flex items-baseline justify-between gap-2 flex-wrap">
+                        <p class="text-xs text-ink-2">{o.agent}</p>
+                        {#if o.engagement}
+                          <span class="state {o.engagement.compliant ? 'state-ok' : 'state-alert'}">
+                            {o.engagement.compliant ? 'engaged' : 'not engaged'}{o.engagement.re_prompted ? ' · re-prompted' : ''}
+                          </span>
+                        {/if}
+                      </div>
+                      <p class="text-sm text-ink-2 whitespace-pre-wrap leading-relaxed mt-1">{o.response}</p>
+                    </div>
+                  </li>
+                {/if}
+              {/each}
+            </ol>
+          </div>
+        {/each}
+      </div>
+    </section>
   {/if}
 </div>

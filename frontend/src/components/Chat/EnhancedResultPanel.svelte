@@ -2,6 +2,8 @@
   // EnhancedResultPanel — surfaces the enhanced pipeline's observability
   // artifacts (3.7.1): minority report, decision explanation, performance
   // profile waterfall, and the run's event log.
+  import Icon from '../ui/Icon.svelte'
+
   export let result = null
 
   $: data = result?.data || result || {}
@@ -26,88 +28,94 @@
   {#if reasoningMode || duration}
     <div class="flex flex-wrap items-center gap-2">
       {#if reasoningMode}
-        <span class="text-xs px-2 py-0.5 rounded-full bg-capitol-100 dark:bg-capitol-800 text-capitol-700 dark:text-capitol-300 border border-capitol-200 dark:border-capitol-700 font-medium">
-          reasoning: {reasoningMode}
-        </span>
+        <span class="state state-brass">reasoning · {reasoningMode}</span>
       {/if}
-      <span class="text-xs px-2 py-0.5 rounded-full bg-surface-100 dark:bg-surface-800 text-text-secondary dark:text-text-tertiary border border-surface-200 dark:border-surface-700 font-medium">
-        ⏱ {duration.toFixed(1)}s
+      <span class="state">
+        <Icon name="clock" size={12} />
+        {duration.toFixed(1)}s
       </span>
     </div>
   {/if}
 
-  <!-- Minority Report -->
+  <!-- Minority report: the dissenting voice stays on the page -->
   {#if minorityText}
-    <div class="rounded-xl border border-warning-300 dark:border-warning-700 bg-warning-50 dark:bg-warning-900/20 p-4">
-      <h4 class="text-sm font-bold text-warning-800 dark:text-warning-300">🗣️ Minority Report</h4>
+    <section class="border-l-2 border-line-strong pl-4" aria-label="Minority report">
+      <h4 class="text-sm font-medium text-ink">Minority report</h4>
       {#if minorityModels.length > 0}
-        <p class="text-xs text-warning-700 dark:text-warning-400 mt-1">
-          Raised by: {minorityModels.join(', ')}
-        </p>
+        <p class="meta mt-1">Raised by {minorityModels.join(', ')}</p>
       {/if}
-      <p class="text-sm text-warning-900 dark:text-warning-100 mt-2 whitespace-pre-wrap">{minorityText}</p>
-    </div>
+      <p class="text-sm text-ink-2 whitespace-pre-wrap leading-relaxed mt-2">{minorityText}</p>
+    </section>
   {/if}
 
-  <!-- Decision Explanation -->
   {#if explanation}
-    <div class="card p-4">
-      <h4 class="text-sm font-bold text-text-primary dark:text-text-primary mb-1">🧠 Decision Explanation</h4>
-      <p class="text-sm text-text-secondary dark:text-text-tertiary whitespace-pre-wrap">{explanation}</p>
-    </div>
+    <section class="panel" aria-label="Decision explanation">
+      <div class="panel-head">
+        <h4 class="text-sm font-medium text-ink">Decision explanation</h4>
+      </div>
+      <p class="p-5 text-sm text-ink-2 whitespace-pre-wrap leading-relaxed">{explanation}</p>
+    </section>
   {/if}
 
-  <!-- Precedent -->
   {#if precedent && precedent.cited}
-    <div class="card p-4">
-      <h4 class="text-sm font-bold text-text-primary dark:text-text-primary mb-1">⚖️ Precedent Cited (stare decisis)</h4>
-      <p class="text-sm text-text-secondary dark:text-text-tertiary">
+    <section class="panel" aria-label="Precedent cited">
+      <div class="panel-head">
+        <h4 class="text-sm font-medium text-ink flex items-center gap-2">
+          <Icon name="scale" />
+          Precedent cited
+        </h4>
+        <span class="meta">stare decisis</span>
+      </div>
+      <p class="p-5 text-sm text-ink-2">
         {precedent.question || 'Prior ruling'} — action: {precedent.action || 'cited'}
       </p>
-    </div>
+    </section>
   {/if}
 
-  <!-- Performance Waterfall -->
+  <!-- Pipeline profile -->
   {#if stages.length > 0}
-    <div class="card p-4 space-y-2">
-      <div class="flex items-center justify-between">
-        <h4 class="text-sm font-bold text-text-primary dark:text-text-primary">📊 Pipeline Profile</h4>
-        <span class="text-xs text-text-secondary dark:text-text-tertiary">
-          total {(totalMs / 1000).toFixed(1)}s{slowest ? ` · bottleneck: ${slowest}` : ''}
-        </span>
+    <section class="panel" aria-label="Pipeline profile">
+      <div class="panel-head">
+        <h4 class="text-sm font-medium text-ink">Pipeline profile</h4>
+        <span class="meta">total {(totalMs / 1000).toFixed(1)}s{slowest ? ` · bottleneck ${slowest}` : ''}</span>
       </div>
-      <div class="space-y-1.5">
+      <div class="p-5 space-y-2">
         {#each stages as stage}
-          <div class="flex items-center gap-2">
-            <span class="w-40 text-[11px] text-text-secondary dark:text-text-tertiary truncate text-right shrink-0">{stage.name}</span>
-            <div class="flex-1 h-2.5 rounded bg-surface-100 dark:bg-surface-800 overflow-hidden">
+          {@const isSlowest = stage.name === slowest}
+          <div class="grid grid-cols-[minmax(0,160px)_minmax(0,1fr)_56px] items-center gap-3">
+            <span class="text-xs text-ink-2 truncate text-right">{stage.name}</span>
+            <div class="tally-track">
               <div
-                class="h-full rounded {stage.name === slowest ? 'bg-danger-400' : 'bg-primary-500'}"
+                class="tally-fill"
+                class:leading={isSlowest}
                 style="width: {Math.max(2, ((stage.duration_ms || 0) / maxStageMs) * 100)}%"
               ></div>
             </div>
-            <span class="w-14 text-[11px] text-text-secondary dark:text-text-tertiary shrink-0">
-              {(stage.duration_ms || 0) / 1000}s
-            </span>
+            <span class="figure-s text-ink-3 text-right">{((stage.duration_ms || 0) / 1000).toFixed(1)}s</span>
           </div>
         {/each}
       </div>
-    </div>
+    </section>
   {/if}
 
-  <!-- Event Log -->
+  <!-- Event log -->
   {#if eventLog.length > 0}
-    <div class="card p-4">
-      <h4 class="text-sm font-bold text-text-primary dark:text-text-primary mb-2">📜 Event Log ({eventLog.length})</h4>
-      <div class="space-y-1 max-h-56 overflow-y-auto custom-scrollbar">
-        {#each eventLog as event, i}
-          <div class="flex items-start gap-2 text-xs">
-            <span class="text-text-tertiary font-mono whitespace-nowrap shrink-0">{i + 1}</span>
-            <span class="font-mono font-semibold text-primary-600 dark:text-primary-400 shrink-0">{event.event_type}</span>
-            <span class="text-text-secondary dark:text-text-tertiary break-words">{event.detail || event.message || ''}</span>
-          </div>
-        {/each}
+    <section class="panel" aria-label="Event log">
+      <div class="panel-head">
+        <h4 class="text-sm font-medium text-ink">Event log</h4>
+        <span class="meta">{eventLog.length} events</span>
       </div>
-    </div>
+      <ol class="record px-5 py-2 scroll max-h-56 overflow-y-auto">
+        {#each eventLog as event, i}
+          <li>
+            <span class="record-num">{String(i + 1).padStart(2, '0')}</span>
+            <div class="min-w-0 flex flex-wrap items-baseline gap-x-2">
+              <span class="figure-s text-brass">{event.event_type}</span>
+              <span class="meta break-words">{event.detail || event.message || ''}</span>
+            </div>
+          </li>
+        {/each}
+      </ol>
+    </section>
   {/if}
 </div>

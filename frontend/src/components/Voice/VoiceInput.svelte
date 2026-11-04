@@ -1,5 +1,6 @@
 <script>
-  import { onMount, onDestroy } from 'svelte'
+  import { onDestroy } from 'svelte'
+  import Icon from '../ui/Icon.svelte'
 
   export let onTranscription = (text) => {}
   export let disabled = false
@@ -93,121 +94,31 @@
   })
 </script>
 
-<div class="voice-input">
+<div class="space-y-1">
   <button
     on:click={toggleRecording}
     disabled={disabled || isProcessing}
-    class="voice-button
-           {isRecording ? 'recording' : ''}
-           {isProcessing ? 'processing' : ''}
-           focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-surface-50 dark:focus:ring-offset-surface-900"
+    class="btn-secondary w-full px-0 {isRecording ? 'border-brass text-brass' : ''}"
     title={isRecording ? 'Stop recording' : 'Start voice input'}
     aria-pressed={isRecording}
     aria-label={isRecording ? 'Stop voice input' : 'Start voice input'}
   >
     {#if isProcessing}
-      <svg class="spinner w-5 h-5" fill="none" viewBox="0 0 24 24" aria-hidden="true">
-        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
-        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
-      </svg>
+      <Icon name="refresh" className="spinner" />
     {:else if isRecording}
-      <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-        <rect x="6" y="6" width="8" height="8" rx="1"/>
-      </svg>
+      <span class="inline-block w-2.5 h-2.5 rounded-[1px] bg-brass"></span>
     {:else}
-      <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-        <path d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4z"/>
-        <path d="M5.5 9.643a.75.75 0 00-1.5 0V10c0 3.06 2.29 5.585 5.25 5.954V17.5h-1.5a.75.75 0 000 1.5h4.5a.75.75 0 000-1.5h-1.5v-1.546A6.001 6.001 0 0016 10v-.357a.75.75 0 00-1.5 0V10a4.5 4.5 0 01-9 0v-.357z"/>
-      </svg>
+      <Icon name="mic" />
     {/if}
   </button>
 
   {#if isRecording}
-    <div class="recording-indicator">
-      <span class="pulse"></span>
-      Recording...
-    </div>
-  {/if}
-
-  {#if isProcessing}
-    <div class="text-xs text-text-secondary dark:text-text-tertiary ml-2">
-      Transcribing...
-    </div>
+    <p class="meta text-brass text-center">Recording</p>
+  {:else if isProcessing}
+    <p class="meta text-center">Transcribing</p>
   {/if}
 
   {#if errorMessage}
-    <div class="text-xs text-danger-600 dark:text-danger-400 mt-1">
-      {errorMessage}
-    </div>
+    <p class="meta leading-tight">{errorMessage}</p>
   {/if}
 </div>
-
-<style>
-  .voice-input {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .voice-button {
-    padding: 0.5rem;
-    border-radius: var(--radius-md);
-    border: 2px solid transparent;
-    background: var(--color-surface-100);
-    color: var(--color-text-primary);
-    cursor: pointer;
-    transition: all 0.2s;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .voice-button:hover:not(:disabled) {
-    background: var(--color-surface-200);
-    border-color: var(--color-primary);
-  }
-
-  .voice-button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  .voice-button.recording {
-    background: var(--color-danger);
-    color: white;
-    animation: pulse 1.5s ease-in-out infinite;
-  }
-
-  .voice-button.processing {
-    background: var(--color-primary);
-    color: white;
-  }
-
-  .recording-indicator {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.875rem;
-    color: var(--color-danger);
-    font-weight: 500;
-  }
-
-  .pulse {
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 50%;
-    background: var(--color-danger);
-    animation: pulse 1.5s ease-in-out infinite;
-  }
-
-  @keyframes pulse {
-    0%, 100% {
-      opacity: 1;
-      transform: scale(1);
-    }
-    50% {
-      opacity: 0.5;
-      transform: scale(1.1);
-    }
-  }
-</style>

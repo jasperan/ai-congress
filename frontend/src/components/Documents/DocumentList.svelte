@@ -1,5 +1,6 @@
 <script>
   import { onMount } from 'svelte'
+  import Icon from '../ui/Icon.svelte'
 
   export let onDocumentDeleted = () => {}
   export let refreshTrigger = 0
@@ -71,47 +72,33 @@
   }
 </script>
 
-<div class="document-list">
-  <div class="flex items-center justify-between mb-4">
-    <h3 class="text-lg font-semibold text-text-primary dark:text-text-primary">
-      Uploaded Documents ({documents.length})
-    </h3>
-    <button
-      on:click={loadDocuments}
-      disabled={isLoading}
-      class="btn-secondary focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-surface-50 dark:focus:ring-offset-surface-900"
-      title="Refresh list"
-    >
-      <svg class="w-4 h-4" class:animate-spin={isLoading} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-      </svg>
+<div>
+  <div class="flex items-baseline justify-between gap-3 mb-3">
+    <h3 class="text-sm font-medium text-ink">Documents on file ({documents.length})</h3>
+    <button on:click={loadDocuments} disabled={isLoading} class="btn-ghost h-8 px-2" title="Refresh list">
+      <Icon name="refresh" size={14} className={isLoading ? 'spinner' : ''} />
+      <span class="text-xs">Refresh</span>
     </button>
   </div>
 
   {#if isLoading && documents.length === 0}
-    <div class="flex flex-col items-center justify-center py-12">
-      <svg class="spinner w-6 h-6 text-primary-600 dark:text-primary-400 mb-3" fill="none" viewBox="0 0 24 24" aria-hidden="true">
-        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
-        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
-      </svg>
-      <p class="text-sm text-text-secondary dark:text-text-tertiary">Loading documents...</p>
-    </div>
+    <p class="text-sm text-ink-2 flex items-center gap-2 py-6">
+      <Icon name="refresh" className="spinner" />
+      Reading the file list.
+    </p>
   {:else if errorMessage}
-    <div class="p-4 rounded-lg bg-danger-50 dark:bg-danger-900/20 border border-danger-200 dark:border-danger-800 text-danger-600 dark:text-danger-400">
-      {errorMessage}
+    <div class="border-l-2 border-line-strong pl-3 py-1">
+      <p class="text-sm text-ink">{errorMessage}</p>
     </div>
   {:else if documents.length === 0}
-    <div class="flex flex-col items-center justify-center py-12">
-      <svg class="w-16 h-16 text-surface-400 dark:text-surface-600 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-      </svg>
-      <p class="text-text-secondary dark:text-text-tertiary">No documents uploaded yet</p>
+    <div class="panel p-6 text-center">
+      <p class="text-sm text-ink-2">No documents on file. Add one above to ground the answers.</p>
     </div>
   {:else}
-    <div class="documents-grid">
+    <ul class="space-y-2">
       {#each documents as doc}
-        <div class="document-card">
-          <div class="document-header">
+        <li class="panel p-4">
+          <div class="flex items-start gap-3">
             <input
               type="checkbox"
               checked={selectedDocuments.includes(doc.document_id)}
@@ -123,108 +110,30 @@
                 }
                 onSelectionChanged()
               }}
-              class="w-4 h-4 text-primary-600 bg-surface-100 dark:bg-surface-700 border-surface-300 dark:border-surface-600 rounded focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-surface-50 dark:focus:ring-offset-surface-900 transition-all cursor-pointer"
+              class="mt-1 w-4 h-4 accent-[var(--brass)] cursor-pointer"
               aria-label={`Select ${doc.metadata?.filename || doc.document_id}`}
             />
-            <svg class="w-5 h-5 text-primary-600 dark:text-primary-400" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-              <path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clip-rule="evenodd"/>
-            </svg>
-            <h4 class="font-medium text-text-primary dark:text-text-primary truncate flex-1">
-              {doc.metadata?.filename || doc.document_id}
-            </h4>
+            <Icon name="file" className="mt-0.5 shrink-0 text-ink-3" />
+            <div class="flex-1 min-w-0">
+              <p class="text-sm text-ink truncate">{doc.metadata?.filename || doc.document_id}</p>
+              <div class="flex flex-wrap items-center gap-3 mt-1">
+                <span class="meta">{doc.chunk_count} chunks</span>
+                {#if doc.created_at}
+                  <span class="meta">{formatDate(doc.created_at)}</span>
+                {/if}
+              </div>
+            </div>
             <button
               on:click={() => deleteDocument(doc.document_id)}
-              class="delete-button"
+              class="btn-icon hover-alert"
               title="Delete document"
               aria-label="Delete document"
             >
-              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"/>
-              </svg>
+              <Icon name="trash" size={16} />
             </button>
           </div>
-
-          <div class="document-meta">
-            <span class="meta-item">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-              </svg>
-              {doc.chunk_count} chunks
-            </span>
-
-            {#if doc.created_at}
-              <span class="meta-item text-xs text-text-tertiary dark:text-text-tertiary">
-                {formatDate(doc.created_at)}
-              </span>
-            {/if}
-          </div>
-        </div>
+        </li>
       {/each}
-    </div>
+    </ul>
   {/if}
 </div>
-
-<style>
-  .document-list {
-    width: 100%;
-  }
-
-  .documents-grid {
-    display: grid;
-    gap: 1rem;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  }
-
-  .document-card {
-    padding: 1rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    background: var(--color-surface);
-    transition: all 0.2s;
-  }
-
-  .document-card:hover {
-    border-color: var(--color-primary);
-    box-shadow: var(--shadow-md);
-  }
-
-  .document-header {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 0.75rem;
-  }
-
-  .delete-button {
-    padding: 0.25rem;
-    border-radius: var(--radius-sm);
-    color: var(--color-surface-600);
-    background: transparent;
-    transition: all 0.2s;
-    cursor: pointer;
-  }
-
-  .delete-button:hover {
-    color: var(--color-danger);
-    background: var(--color-danger-50);
-  }
-
-  .document-meta {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    font-size: 0.875rem;
-    color: var(--color-text-secondary);
-  }
-
-  .meta-item {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-  }
-
-  .btn-secondary:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-</style>

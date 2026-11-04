@@ -9,6 +9,8 @@
   import DocumentUpload from '../Documents/DocumentUpload.svelte'
   import DocumentList from '../Documents/DocumentList.svelte'
   import ImageDisplay from '../Images/ImageDisplay.svelte'
+  import Icon from '../ui/Icon.svelte'
+  import SeatedRow from '../ui/SeatedRow.svelte'
   import { createSocket } from '../../lib/useSocket.js'
 
   export let models = []
@@ -138,7 +140,7 @@
             } else if (data.type === 'stage') {
               // 4.2.4: enhanced pipeline stage event
               stageEvents = [...stageEvents, { stage: data.stage, message: data.message || '' }]
-              streamingMessage.content = `⚙️ Stage: ${data.stage}${data.message ? ' — ' + data.message : ''}`
+              streamingMessage.content = `Stage: ${data.stage}${data.message ? ' — ' + data.message : ''}`
               messages = [...messages]
             } else if (data.type === 'model_response') {
               messages = [...messages, {
@@ -293,344 +295,301 @@
       sendMessage()
     }
   }
+
+  // The tally in the rail reads the same vote data as the record.
+  $: council = Math.max(selectedModels.length, 0)
+  $: tally = currentResult?.vote_breakdown ? Object.entries(currentResult.vote_breakdown) : []
+  $: tallySorted = [...tally].sort((a, b) => (b[1]?.weight || 0) - (a[1]?.weight || 0))
+  $: leader = tallySorted.length > 0 ? tallySorted[0][0] : ''
+  $: confidence = currentResult?.confidence || 0
 </script>
 
-<div class="flex flex-col h-full max-w-7xl mx-auto">
-  <!-- Header Controls -->
-  <div class="card p-4 mb-4 space-y-4">
-    <!-- Model Selector -->
-    <div>
-      <div class="flex items-center justify-between mb-3">
-        <h3 class="text-sm font-semibold text-text-primary dark:text-text-primary">
-          Select Models ({selectedModels.length} selected)
-        </h3>
-        <span class="text-xs text-text-secondary dark:text-text-tertiary">
-          {models.length} available
-        </span>
+<div class="grid lg:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start">
+  <div class="min-w-0 space-y-4">
+    <!-- The bench: who is seated, how the chamber will decide -->
+    <section class="panel p-5 space-y-4" aria-label="Council and modes">
+      <div class="flex items-baseline justify-between gap-3">
+        <h3 class="text-sm font-medium text-ink">The council</h3>
+        <span class="meta">{selectedModels.length} of {models.length} seated</span>
       </div>
 
       <div class="flex flex-wrap gap-2">
         {#each models as model}
+          {@const isSelected = selectedModels.includes(model.name)}
           <button
             on:click={() => toggleModel(model.name)}
-            class="btn-model {selectedModels.includes(model.name) ? 'selected' : ''}"
-            aria-pressed={selectedModels.includes(model.name)}
+            class="inline-flex items-center gap-2 h-9 px-3 rounded-lg border text-sm transition-colors
+                   {isSelected ? 'bg-surface-3 border-line-strong text-ink' : 'border-line-strong text-ink-2 hover:text-ink hover:border-ink-3'}"
+            aria-pressed={isSelected}
             aria-label={`Select ${model.name}`}
           >
-            <div class="flex items-center space-x-2">
-              {#if selectedModels.includes(model.name)}
-                <svg class="w-4 h-4 text-primary-600 dark:text-primary-400" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                  <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                </svg>
-              {/if}
-              <span class="text-sm font-medium">{model.name}</span>
-              <span class="text-xs opacity-75 text-text-secondary dark:text-text-tertiary">({(model.weight * 100).toFixed(0)}%)</span>
-            </div>
+            {#if isSelected}
+              <Icon name="check" size={14} className="text-brass" />
+            {/if}
+            <span>{model.name}</span>
+            <span class="figure-s opacity-60">{(model.weight * 100).toFixed(0)}%</span>
           </button>
         {/each}
       </div>
-    </div>
 
-    <!-- Mode Selector & Feature Toggles -->
-    <div class="flex flex-wrap items-center gap-4">
-      <div class="flex items-center space-x-4">
-        <label for="swarm-mode" class="text-sm font-semibold text-text-primary dark:text-text-primary">
-          Swarm Mode:
-        </label>
-        <select
-          id="swarm-mode"
-          bind:value={mode}
-          class="input-field text-sm py-2 w-auto cursor-pointer focus:ring-2 focus:ring-primary focus:border-primary-500"
-        >
-          <option value="multi_model">🔄 Multi-Model (Different Models)</option>
-          <option value="multi_request">🌡️ Multi-Request (Temperature Variation)</option>
-          <option value="hybrid">⚡ Hybrid (Both)</option>
-          <option value="deliberation">🏛️ Deliberation (Council Debate)</option>
-          <option value="enhanced">🧠 Enhanced (35-improvement pipeline)</option>
-        </select>
+      <hr class="rule" />
+
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
+        <div class="flex items-center gap-2">
+          <label for="swarm-mode" class="label">Mode</label>
+          <select id="swarm-mode" bind:value={mode} class="select-field">
+            <option value="multi_model">Multi-model</option>
+            <option value="multi_request">Multi-request</option>
+            <option value="hybrid">Hybrid</option>
+            <option value="deliberation">Deliberation</option>
+            <option value="enhanced">Enhanced</option>
+          </select>
+        </div>
 
         {#if mode === 'deliberation'}
-          <div class="flex items-center space-x-3">
-            <label for="triad-select" class="text-sm font-semibold text-text-primary dark:text-text-primary whitespace-nowrap">
-              Triad:
-            </label>
-            <select
-              id="triad-select"
-              bind:value={triad}
-              class="input-field text-sm py-2 w-auto cursor-pointer focus:ring-2 focus:ring-primary focus:border-primary-500"
-            >
-              <option value={null}>— custom (use selected models) —</option>
+          <div class="flex items-center gap-2">
+            <label for="triad-select" class="label">Triad</label>
+            <select id="triad-select" bind:value={triad} class="select-field">
+              <option value={null}>Custom · selected models</option>
               {#each triads as t}
                 <option value={t.name}>{t.name}</option>
               {/each}
             </select>
-            <label for="evidence-toggle" class="text-sm font-medium text-text-primary dark:text-text-primary cursor-pointer flex items-center space-x-1">
-              <input
-                id="evidence-toggle"
-                type="checkbox"
-                bind:checked={useEvidence}
-                class="toggle-switch {useEvidence ? 'checked' : ''}"
-                aria-label="Ground deliberation rounds in web-search evidence"
-              />
-              <span>🌐 Evidence</span>
-            </label>
           </div>
+          <label for="evidence-toggle" class="flex items-center gap-2 label cursor-pointer">
+            <input
+              id="evidence-toggle"
+              type="checkbox"
+              bind:checked={useEvidence}
+              class="toggle-switch"
+              aria-label="Ground deliberation rounds in web-search evidence"
+            />
+            <Icon name="globe" size={14} />
+            <span>Evidence</span>
+          </label>
         {/if}
-      </div>
 
-      <!-- Feature Toggles -->
-      <div class="flex items-center space-x-2">
-        <input
-          id="stream-toggle"
-          type="checkbox"
-          bind:checked={streamResponses}
-          class="toggle-switch {streamResponses ? 'checked' : ''}"
-          aria-label="Enable streaming responses"
-        />
-        <label for="stream-toggle" class="text-sm font-medium text-text-primary dark:text-text-primary cursor-pointer">
-          Stream
-        </label>
-        {#if socketStatus}
-          <span class="text-[10px] px-1.5 py-0.5 rounded-full border font-medium {socketStatus === 'open' ? 'bg-success-50 dark:bg-success-900/30 text-success-700 dark:text-success-300 border-success-200 dark:border-success-800' : 'bg-warning-50 dark:bg-warning-900/30 text-warning-700 dark:text-warning-300 border-warning-200 dark:border-warning-800'}">
-            {socketStatus}
-          </span>
-        {/if}
-      </div>
-
-      <div class="flex items-center space-x-2">
-        <input
-          id="rag-toggle"
-          type="checkbox"
-          bind:checked={useRAG}
-          class="toggle-switch {useRAG ? 'checked' : ''}"
-          aria-label="Enable RAG (Retrieval Augmented Generation)"
-        />
-        <label for="rag-toggle" class="text-sm font-medium text-text-primary dark:text-text-primary cursor-pointer">
-          📚 RAG
-        </label>
-      </div>
-
-      <div class="flex items-center space-x-2">
-        <input
-          id="websearch-toggle"
-          type="checkbox"
-          bind:checked={searchWeb}
-          class="toggle-switch {searchWeb ? 'checked' : ''}"
-          aria-label="Enable web search"
-        />
-        <label for="websearch-toggle" class="text-sm font-medium text-text-primary dark:text-text-primary cursor-pointer">
-          🔍 Web Search
-        </label>
-      </div>
-
-      <button
-        on:click={() => showDocuments = !showDocuments}
-        class="text-sm px-3 py-1 rounded-lg border border-surface-300 dark:border-surface-600 hover:border-primary-500 hover:bg-surface-50 dark:hover:bg-surface-700/50 transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-surface-50 dark:focus:ring-offset-surface-900"
-        aria-expanded={showDocuments}
-        aria-controls="documents-panel"
-      >
-        📄 Documents
-      </button>
-
-      <button
-        on:click={() => showImageGen = !showImageGen}
-        class="text-sm px-3 py-1 rounded-lg border border-surface-300 dark:border-surface-600 hover:border-primary-500 hover:bg-surface-50 dark:hover:bg-surface-700/50 transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-surface-50 dark:focus:ring-offset-surface-900"
-        aria-expanded={showImageGen}
-        aria-controls="image-gen-panel"
-      >
-        🎨 Image Gen
-      </button>
-
-      <!-- Voting Mode Toggle -->
-      <div class="flex items-center space-x-2 ml-2 pl-2 border-l border-surface-300 dark:border-surface-600">
-        <label for="voting-mode" class="text-sm font-semibold text-text-primary dark:text-text-primary whitespace-nowrap">
-          Voting:
-        </label>
-        <select
-          id="voting-mode"
-          bind:value={votingMode}
-          class="input-field text-sm py-1 px-2 w-auto cursor-pointer focus:ring-2 focus:ring-primary focus:border-primary-500"
-        >
-          <option value="classic">Classic</option>
-          <option value="semantic">Semantic</option>
-        </select>
-      </div>
-    </div>
-  </div>
-
-  <!-- Messages Container -->
-  <div class="flex-1 card mb-4 flex flex-col overflow-hidden">
-    <div class="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-4" role="log" aria-live="polite">
-      {#if messages.length === 0}
-        <div class="flex flex-col items-center justify-center h-full text-center py-16">
-          <div class="w-14 h-14 mb-5 rounded-xl bg-gradient-to-br from-primary-500 to-secondary-500 dark:from-primary-400 dark:to-secondary-400 flex items-center justify-center text-white text-xl shadow-md no-select" role="img" aria-label="AI Congress logo">
-            🏛️
-          </div>
-          <h3 class="text-lg font-bold text-text-primary dark:text-text-primary mb-2 text-balance">
-            Welcome to AI Congress
-          </h3>
-          <p class="text-sm text-text-secondary dark:text-text-tertiary max-w-sm leading-relaxed text-pretty">
-            Select your models above and start chatting. Multiple LLMs will collaborate and vote on the best response.
-          </p>
+        <div class="flex items-center gap-2">
+          <label for="voting-mode" class="label">Voting</label>
+          <select id="voting-mode" bind:value={votingMode} class="select-field">
+            <option value="classic">Classic</option>
+            <option value="semantic">Semantic</option>
+          </select>
         </div>
-      {:else}
-        {#each messages as message, i}
-          <div class="message-enter flex {message.role === 'user' ? 'justify-end' : 'justify-start'}">
+
+        <div class="flex items-center gap-4">
+          <label for="stream-toggle" class="flex items-center gap-2 label cursor-pointer">
+            <input id="stream-toggle" type="checkbox" bind:checked={streamResponses} class="toggle-switch" aria-label="Enable streaming responses" />
+            <span>Stream</span>
+          </label>
+          {#if socketStatus}
+            <span class="state {socketStatus === 'open' ? 'state-ok' : 'state-warn'}">{socketStatus}</span>
+          {/if}
+          <label for="rag-toggle" class="flex items-center gap-2 label cursor-pointer">
+            <input id="rag-toggle" type="checkbox" bind:checked={useRAG} class="toggle-switch" aria-label="Enable RAG (Retrieval Augmented Generation)" />
+            <Icon name="database" size={14} />
+            <span>RAG</span>
+          </label>
+          <label for="websearch-toggle" class="flex items-center gap-2 label cursor-pointer">
+            <input id="websearch-toggle" type="checkbox" bind:checked={searchWeb} class="toggle-switch" aria-label="Enable web search" />
+            <Icon name="search" size={14} />
+            <span>Web</span>
+          </label>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            on:click={() => showDocuments = !showDocuments}
+            class="btn-secondary"
+            aria-expanded={showDocuments}
+            aria-controls="documents-panel"
+          >
+            <Icon name="file" />
+            Documents
+          </button>
+          <button
+            on:click={() => showImageGen = !showImageGen}
+            class="btn-secondary"
+            aria-expanded={showImageGen}
+            aria-controls="image-gen-panel"
+          >
+            <Icon name="image" />
+            Image
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- The record: what was asked, what came back -->
+    <section class="panel flex flex-col overflow-hidden" aria-label="Session record">
+      <div class="panel-head">
+        <h3 class="text-sm font-medium text-ink">Record</h3>
+        <span class="meta">{messages.length} {messages.length === 1 ? 'entry' : 'entries'}</span>
+      </div>
+
+      <div class="scroll px-5 py-4 space-y-5 overflow-y-auto max-h-[52vh] min-h-[280px]" role="log" aria-live="polite">
+        {#if messages.length === 0}
+          <div class="py-10">
+            <p class="display text-lg text-ink">The floor is open.</p>
+            <p class="text-sm text-ink-2 max-w-[46ch] mt-2 leading-relaxed">
+              Seated models answer independently, then vote. The weighted verdict and the dissent stay on the record.
+            </p>
+          </div>
+        {:else}
+          {#each messages as message, i}
             {#if message.role === 'user'}
-              <!-- User Message -->
-              <div class="max-w-2xl">
-                <div class="px-4 py-3 rounded-2xl bg-primary-600 dark:bg-primary-400 text-white dark:text-white shadow-md">
-                  <p class="text-sm leading-relaxed whitespace-pre-wrap">{message.content}</p>
-                </div>
-                <div class="text-xs text-text-secondary dark:text-text-tertiary mt-1 px-2">
-                  {new Date(message.timestamp).toLocaleTimeString()}
+              <div class="flex justify-end">
+                <div class="max-w-xl">
+                  <div class="msg-user">
+                    <p class="text-sm leading-relaxed whitespace-pre-wrap">{message.content}</p>
+                  </div>
+                  <p class="meta mt-1 text-right">{new Date(message.timestamp).toLocaleTimeString()}</p>
                 </div>
               </div>
             {:else}
-              <!-- Assistant Message -->
-              <div class="max-w-4xl w-full space-y-3">
-                <div class="flex items-start space-x-3">
-                  <div class="flex-shrink-0">
-                    <div class="w-8 h-8 rounded-full bg-gradient-to-br from-success-500 to-emerald-600 dark:from-success-400 dark:to-emerald-400 flex items-center justify-center text-white text-sm shadow-md no-select" role="img" aria-label="Congress icon">
-                      🏛️
-                    </div>
-                  </div>
-
-                  <div class="flex-1">
-                    <div class="px-4 py-3 rounded-2xl bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 shadow-sm">
-                      <p class="text-sm leading-relaxed whitespace-pre-wrap text-text-primary dark:text-text-primary">
-                        {message.content}
-                      </p>
-                    </div>
-
-                    <div class="flex items-center space-x-4 mt-2 px-2">
-                      <span class="text-xs text-text-secondary dark:text-text-tertiary">
-                        {new Date(message.timestamp).toLocaleTimeString()}
+              <div class="border-l border-line pl-4 space-y-2">
+                {#if message.isIndividual && message.entity_name}
+                  <p class="meta">{message.entity_name}</p>
+                {/if}
+                <div class="msg-answer">
+                  <p class="text-sm leading-relaxed whitespace-pre-wrap text-ink">{message.content}</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-3">
+                  <span class="meta">{new Date(message.timestamp).toLocaleTimeString()}</span>
+                  {#if message.result}
+                    <button
+                      on:click={() => {
+                        currentResult = message.result
+                        showResponses = !showResponses
+                      }}
+                      class="btn-ghost h-7 px-2 text-xs"
+                      aria-expanded={showResponses}
+                      aria-controls="response-details"
+                    >
+                      <Icon name="file" size={14} />
+                      Open the record
+                    </button>
+                    {#if message.result.confidence}
+                      <span class="state state-brass">
+                        {(message.result.confidence * 100).toFixed(1)}% confidence
                       </span>
-
-                      {#if message.result}
-                        <button
-                          on:click={() => {
-                            currentResult = message.result
-                            showResponses = !showResponses
-                          }}
-                          class="text-xs text-primary-600 dark:text-primary-400 hover:underline focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-surface-50 dark:focus:ring-offset-surface-900 rounded flex items-center space-x-1"
-                          aria-expanded={showResponses}
-                          aria-controls="response-details"
-                        >
-                          <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                            <path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/>
-                            <path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/>
-                          </svg>
-                          <span>View Details</span>
-                        </button>
-
-                        {#if message.result.confidence}
-                          <span class="text-xs px-2 py-0.5 rounded-full bg-warning-50 dark:bg-warning-900/30 text-warning-700 dark:text-warning-300 border border-warning-200 dark:border-warning-800 font-medium">
-                            {(message.result.confidence * 100).toFixed(1)}% confidence
-                          </span>
-                        {/if}
-                      {/if}
-                    </div>
-                  </div>
+                    {/if}
+                  {/if}
                 </div>
               </div>
             {/if}
+          {/each}
+        {/if}
+
+        {#if isLoading}
+          <div class="border-l border-line pl-4 flex items-center gap-2 text-ink-2">
+            <Icon name="clock" size={14} className="spinner" />
+            <span class="text-sm">Congress is deliberating.</span>
           </div>
-        {/each}
-      {/if}
-
-      {#if isLoading}
-        <div class="flex justify-start message-enter">
-          <div class="flex items-center space-x-3 px-4 py-3 rounded-2xl bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700">
-            <div class="flex space-x-1">
-              <div class="w-2 h-2 bg-primary-500 rounded-full spinner" style="animation-delay: 0ms"></div>
-              <div class="w-2 h-2 bg-primary-500 rounded-full spinner" style="animation-delay: 150ms"></div>
-              <div class="w-2 h-2 bg-primary-500 rounded-full spinner" style="animation-delay: 300ms"></div>
-            </div>
-            <span class="text-sm text-text-secondary dark:text-text-tertiary">
-              Congress is deliberating...
-            </span>
-          </div>
-        </div>
-      {/if}
-    </div>
-  </div>
-
-  <!-- Input Area -->
-  <div class="card p-4">
-    <div class="flex space-x-3">
-      <div class="flex-1 space-y-2">
-        <textarea
-          bind:value={prompt}
-          on:keydown={handleKeydown}
-          placeholder="Type your message... (Shift+Enter for new line)"
-          class="input-field resize-none h-20"
-          disabled={isLoading || (!(mode === 'deliberation' && triad) && selectedModels.length === 0)}
-          aria-describedby="input-help"
-        />
-
-        {#if !(mode === 'deliberation' && triad) && selectedModels.length === 0}
-          <p class="text-xs text-danger-600 dark:text-danger-400" role="alert">
-            Please select at least one model to start chatting
-          </p>
         {/if}
       </div>
+    </section>
 
-      <div class="flex flex-col space-y-2">
-        <VoiceInput
-          onTranscription={handleVoiceTranscription}
-          disabled={isLoading || selectedModels.length === 0}
-        />
-
-        <button
-          on:click={sendMessage}
-          disabled={!canSend}
-          class="btn-primary px-6 flex items-center justify-center space-x-2 flex-1"
-        >
-          {#if isLoading}
-            <svg class="spinner h-5 w-5" fill="none" viewBox="0 0 24 24" aria-hidden="true">
-              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
-              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
-            </svg>
-            <span>Sending</span>
-          {:else}
-            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z"/>
-            </svg>
-            <span>Send</span>
+    <!-- The composer -->
+    <section class="panel p-4" aria-label="Composer">
+      <div class="flex gap-3">
+        <div class="flex-1 space-y-2">
+          <textarea
+            bind:value={prompt}
+            on:keydown={handleKeydown}
+            placeholder="Put the question to the chamber"
+            class="input-field resize-none h-20"
+            disabled={isLoading || (!(mode === 'deliberation' && triad) && selectedModels.length === 0)}
+            aria-describedby="input-help"
+          />
+          {#if !(mode === 'deliberation' && triad) && selectedModels.length === 0}
+            <p class="text-xs text-brass" role="alert">
+              Seat at least one model to open the floor.
+            </p>
           {/if}
-        </button>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <VoiceInput
+            onTranscription={handleVoiceTranscription}
+            disabled={isLoading || selectedModels.length === 0}
+          />
+          <button
+            on:click={sendMessage}
+            disabled={!canSend}
+            class="btn-primary flex-1"
+          >
+            {#if isLoading}
+              <Icon name="clock" className="spinner" />
+              <span>Sending</span>
+            {:else}
+              <Icon name="send" />
+              <span>Send</span>
+            {/if}
+          </button>
+        </div>
       </div>
-    </div>
+    </section>
   </div>
+
+  <!-- The rail: the division, always visible -->
+  <aside class="panel p-5 space-y-4 lg:sticky lg:top-20" aria-label="The tally">
+    <div class="flex items-center justify-between gap-2">
+      <h3 class="text-sm font-medium text-ink">The tally</h3>
+      <SeatedRow total={council} filled={tally.length} label={`${tally.length} of ${council} members have voted`} />
+    </div>
+
+    {#if tallySorted.length > 0}
+      <div>
+        <p class="figure text-2xl text-ink">{(confidence * 100).toFixed(1)}<span class="text-sm text-ink-3">%</span></p>
+        <p class="meta mt-1">confidence in the verdict</p>
+      </div>
+
+      <ul class="space-y-3">
+        {#each tallySorted as [name, data]}
+          {@const isLeader = name === leader}
+          <li>
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="text-xs text-ink truncate {isLeader ? 'font-medium' : ''}">{name}</span>
+              <span class="figure-s {isLeader ? 'text-brass' : 'text-ink-3'}">{((data?.weight || 0) * 100).toFixed(1)}%</span>
+            </div>
+            <div class="tally-track mt-1">
+              <div class="tally-fill" class:leading={isLeader} style="width: {Math.max(0, (data?.weight || 0) * 100)}%"></div>
+            </div>
+          </li>
+        {/each}
+      </ul>
+
+      <button on:click={() => showResponses = true} class="btn-secondary w-full" aria-controls="response-details">
+        <Icon name="file" />
+        Read the full record
+      </button>
+    {:else}
+      <p class="text-sm text-ink-2 leading-relaxed">
+        No division yet. Send a question and each seated model casts a weighted vote.
+      </p>
+      <p class="meta">{council} {council === 1 ? 'member' : 'members'} ready</p>
+    {/if}
+  </aside>
 </div>
 
-<!-- Response Details Modal/Sidebar -->
+<!-- Response Details Drawer -->
 {#if showResponses && currentResult}
-  <div
-    class="modal-backdrop"
+  <button
+    class="drawer-backdrop"
     on:click={toggleResponsesView}
     on:keydown={(e) => e.key === 'Escape' && toggleResponsesView()}
-    role="button"
-    tabindex="0"
     aria-label="Close details panel"
-  ></div>
-  <div class="modal-panel" id="response-details">
+  ></button>
+  <div class="drawer" id="response-details">
     <div class="p-6 space-y-6">
-      <!-- Header -->
-      <div class="flex items-center justify-between pb-4 border-b border-surface-200 dark:border-surface-700">
-        <h2 class="text-2xl font-bold text-text-primary dark:text-text-primary">
-          Response Details
-        </h2>
-        <button
-          on:click={toggleResponsesView}
-          class="icon-button"
-          aria-label="Close details panel"
-        >
-          <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-            <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/>
-          </svg>
+      <div class="flex items-start justify-between gap-4 pb-4 border-b border-line">
+        <div>
+          <p class="eyebrow">Session record</p>
+          <h2 class="text-lg font-medium text-ink mt-1">How the chamber decided</h2>
+        </div>
+        <button on:click={toggleResponsesView} class="btn-icon" aria-label="Close details panel">
+          <Icon name="x" size={18} />
         </button>
       </div>
 
@@ -651,15 +610,18 @@
 
       <!-- Stage events (4.2.4) -->
       {#if currentResult.stage_events && currentResult.stage_events.length > 0}
-        <div class="card p-4 space-y-1">
-          <h4 class="text-sm font-bold text-text-primary dark:text-text-primary mb-2">⚙️ Pipeline Stages</h4>
+        <section class="panel p-4 space-y-1">
+          <h4 class="text-sm font-medium text-ink mb-2 flex items-center gap-2">
+            <Icon name="activity" />
+            Pipeline stages
+          </h4>
           {#each currentResult.stage_events as ev}
-            <div class="flex items-start gap-2 text-xs">
-              <span class="font-mono font-semibold text-primary-600 dark:text-primary-400 shrink-0">{ev.stage}</span>
-              <span class="text-text-secondary dark:text-text-tertiary">{ev.message}</span>
+            <div class="flex items-start gap-2">
+              <span class="figure-s text-brass shrink-0">{ev.stage}</span>
+              <span class="meta">{ev.message}</span>
             </div>
           {/each}
-        </div>
+        </section>
       {/if}
 
       <!-- Vote Breakdown -->
@@ -674,11 +636,8 @@
 
       <!-- Individual Model Responses -->
       {#if currentResult.responses && currentResult.responses.length > 0}
-        <div class="space-y-4">
-          <h3 class="text-lg font-semibold text-text-primary dark:text-text-primary">
-            Individual Model Responses
-          </h3>
-
+        <div class="space-y-3">
+          <h3 class="text-sm font-medium text-ink">Individual responses</h3>
           {#each currentResult.responses as response, i}
             <ModelResponse {response} index={i} />
           {/each}
@@ -690,41 +649,29 @@
 
 <!-- Documents Panel -->
 {#if showDocuments}
-  <div
-    class="modal-backdrop"
+  <button
+    class="drawer-backdrop"
     on:click={() => showDocuments = false}
     on:keydown={(e) => e.key === 'Escape' && (showDocuments = false)}
-    role="button"
-    tabindex="0"
     aria-label="Close documents panel"
-  ></div>
-  <div class="modal-panel" id="documents-panel">
+  ></button>
+  <div class="drawer" id="documents-panel">
     <div class="p-6 space-y-6">
-      <!-- Header -->
-      <div class="flex items-center justify-between pb-4 border-b border-surface-200 dark:border-surface-700">
-        <h2 class="text-2xl font-bold text-text-primary dark:text-text-primary">
-          📄 Document Management
-        </h2>
-        <button
-          on:click={() => showDocuments = false}
-          class="icon-button"
-          aria-label="Close documents panel"
-        >
-          <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-            <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/>
-          </svg>
+      <div class="flex items-start justify-between gap-4 pb-4 border-b border-line">
+        <div>
+          <p class="eyebrow">Grounding</p>
+          <h2 class="text-lg font-medium text-ink mt-1">Documents on file</h2>
+        </div>
+        <button on:click={() => showDocuments = false} class="btn-icon" aria-label="Close documents panel">
+          <Icon name="x" size={18} />
         </button>
       </div>
 
-      <!-- Upload Section -->
       <div>
-        <h3 class="text-lg font-semibold text-text-primary dark:text-text-primary mb-3">
-          Upload New Document
-        </h3>
+        <h3 class="text-sm font-medium text-ink mb-3">Add a document</h3>
         <DocumentUpload onUploadComplete={handleDocumentUpload} />
       </div>
 
-      <!-- Documents List -->
       <div>
         <DocumentList
           onDocumentDeleted={handleDocumentDeleted}
@@ -739,42 +686,31 @@
 
 <!-- Image Generation Panel -->
 {#if showImageGen}
-  <div
-    class="modal-backdrop"
+  <button
+    class="drawer-backdrop"
     on:click={() => showImageGen = false}
     on:keydown={(e) => e.key === 'Escape' && (showImageGen = false)}
-    role="button"
-    tabindex="0"
     aria-label="Close image generation panel"
-  ></div>
-  <div class="modal-panel" id="image-gen-panel">
+  ></button>
+  <div class="drawer" id="image-gen-panel">
     <div class="p-6 space-y-6">
-      <!-- Header -->
-      <div class="flex items-center justify-between pb-4 border-b border-surface-200 dark:border-surface-700">
-        <h2 class="text-2xl font-bold text-text-primary dark:text-text-primary">
-          🎨 Image Generation
-        </h2>
-        <button
-          on:click={() => showImageGen = false}
-          class="icon-button"
-          aria-label="Close image generation panel"
-        >
-          <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-            <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/>
-          </svg>
+      <div class="flex items-start justify-between gap-4 pb-4 border-b border-line">
+        <div>
+          <p class="eyebrow">Illustration</p>
+          <h2 class="text-lg font-medium text-ink mt-1">Generate an image</h2>
+        </div>
+        <button on:click={() => showImageGen = false} class="btn-icon" aria-label="Close image generation panel">
+          <Icon name="x" size={18} />
         </button>
       </div>
 
-      <!-- Generation Form -->
       <div class="space-y-4">
         <div>
-          <label for="image-prompt" class="block text-sm font-medium text-text-primary dark:text-text-primary mb-2">
-            Image Prompt
-          </label>
+          <label for="image-prompt" class="label block mb-2">Image prompt</label>
           <textarea
             id="image-prompt"
             bind:value={imageGenPrompt}
-            placeholder="Describe the image you want to generate..."
+            placeholder="Describe the image you want to generate"
             class="input-field resize-none h-32"
             disabled={isGeneratingImage}
           />
@@ -786,23 +722,18 @@
           class="btn-primary w-full"
         >
           {#if isGeneratingImage}
-            <svg class="spinner h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" aria-hidden="true">
-              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
-              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
-            </svg>
-            Generating...
+            <Icon name="clock" className="spinner" />
+            Generating
           {:else}
-            Generate Image
+            <Icon name="image" />
+            Generate image
           {/if}
         </button>
       </div>
 
-      <!-- Generated Image Display -->
       {#if generatedImage}
-        <div class="mt-6">
-          <h3 class="text-lg font-semibold text-text-primary dark:text-text-primary mb-3">
-            Generated Image
-          </h3>
+        <div class="pt-2 border-t border-line">
+          <h3 class="text-sm font-medium text-ink mb-3">Result</h3>
           <ImageDisplay
             imageUrl={generatedImage.url}
             prompt={generatedImage.prompt}
