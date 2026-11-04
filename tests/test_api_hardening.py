@@ -1,0 +1,127 @@
+"""Regression tests for API-boundary defects (rate limit, XFF, delete 404)."""
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from ai_congress.api.security import RateLimiter
+
+
+def _req(peer, xff=None):
+    headers = {"x-forwarded-for": xff} if xff else {}
+    return SimpleNamespace(client=SimpleNamespace(host=peer), headers=headers)
+
+
+class TestRateLimiterSpoofing:
+    def test_remote_peer_cannot_spoof_loopback_via_xff(self):
+        limiter = RateLimiter(limit=1, window_s=60)
+        req = _req("203.0.113.5", xff="127.0.0.1")
+        assert limiter.is_allowed(req)[0] is True
+        assert limiter.is_allowed(req)[0] is False
+
+    def test_remote_peer_cannot_rotate_fake_ips(self):
+        limiter = RateLimiter(limit=1, window_s=60)
+        assert limiter.is_allowed(_req("203.0.113.5", xff="1.1.1.1"))[0] is True
+        assert limiter.is_allowed(_req("203.0.113.5", xff="2.2.2.2"))[0] is False
+
+    def test_idle_entries_pruned(self):
+        limiter = RateLimiter(limit=5, window_s=0.0)
+        limiter.MAX_TRACKED_IPS = 3
+        for i in range(10):
+            limiter.is_allowed(_req(f"198.51.100.{i}"))
+        assert len(limiter._hits) <= 4
+
+
+@pytest.fixture
+def client():
+    from ai_congress.api.main import app
+
+    app.router.on_startup.clear()
+    app.router.on_shutdown.clear()
+    return TestClient(app, raise_server_exceptions=False)
+
+
+def test_rate_limit_returns_429_not_500(client, monkeypatch):
+    from ai_congress.api.state import security_ctx
+
+    limiter = RateLimiter(limit=1, window_s=60, limit_loopback=True)
+    monkeypatch.setattr(security_ctx, "rate_limiter", limiter)
+    assert client.get("/api/personality-lists").status_code == 200
+    resp = client.get("/api/personality-lists")
+    assert resp.status_code == 429
+    assert "Rate limit" in resp.json()["detail"]
+
+
+def test_delete_missing_document_is_404(client, monkeypatch):
+    from ai_congress.api.routes import documents
+
+    class _Rag:
+        async def delete_document(self, document_id):
+            return False
+
+    monkeypatch.setattr(documents, "rag_engine", _Rag())
+    resp = client.delete("/api/documents/nope")
+    assert resp.status_code == 404
+
+
+def test_request_log_redacts_credentials(client, caplog):
+    import logging
+
+    with caplog.at_level(logging.DEBUG, logger="ai_congress.api.main"):
+        client.get(
+            "/api/personality-lists",
+            headers={"X-API-Key": "s3cret-key", "Authorization": "Bearer tok123", "Cookie": "sid=abc999"},
+        )
+    text = caplog.text
+    assert "Headers" in text
+    for secret in ("s3cret-key", "tok123", "abc999"):
+        assert secret not in text
+
+
+def test_chat_rag_top_k_never_zero(client, monkeypatch):
+    from ai_congress.api.routes import chat as chat_routes
+
+    seen = []
+
+    class _Rag:
+        async def retrieve_context(self, query, top_k=None, document_id=None):
+            seen.append(top_k)
+            return []
+
+    monkeypatch.setattr(chat_routes, "rag_engine", _Rag())
+    monkeypatch.setattr(chat_routes.config.rag, "top_k", 2)
+    monkeypatch.setattr(chat_routes.event_logger, "log", lambda *a, **k: None)
+
+    async def _noop(*a, **k):
+        return None
+
+    monkeypatch.setattr(chat_routes.event_logger, "log_session", _noop)
+
+    async def _swarm(**kw):
+        return {"final_answer": "x", "confidence": 1.0}
+
+    monkeypatch.setattr(chat_routes.swarm, "multi_model_swarm", _swarm)
+    resp = client.post("/api/chat", json={
+        "prompt": "q", "models": ["m"], "mode": "multi_model",
+        "document_ids": ["a", "b", "c", "d", "e"],
+    })
+    assert resp.status_code == 200, resp.text
+    assert seen == [1] * 5
+
+
+def test_xff_uses_rightmost_hop_from_loopback_proxy():
+    # nginx appends the real client last; the client-supplied prefix is untrusted.
+    limiter = RateLimiter(limit=1, window_s=60)
+    spoofed = _req("127.0.0.1", xff="127.0.0.1, 203.0.113.9")
+    assert limiter.is_allowed(spoofed)[0] is True
+    assert limiter.is_allowed(spoofed)[0] is False
+    assert list(limiter._hits) == ["203.0.113.9"]
+
+
+def test_request_log_redacts_query_credentials(client, caplog):
+    import logging
+
+    with caplog.at_level(logging.DEBUG, logger="ai_congress.api.main"):
+        client.get("/api/personality-lists?api_key=qk-777&token=tk-888&page=2")
+    assert "qk-777" not in caplog.text and "tk-888" not in caplog.text
+    assert "page" in caplog.text

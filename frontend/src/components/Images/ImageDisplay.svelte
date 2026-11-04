@@ -1,4 +1,6 @@
 <script>
+  import Icon from '../ui/Icon.svelte'
+
   export let imageUrl = ''
   export let prompt = ''
   export let metadata = {}
@@ -26,15 +28,12 @@
   }
 </script>
 
-<div class="image-display">
-  <div class="image-container">
+<div class="space-y-4">
+  <div class="relative rounded-xl border border-line bg-surface-2 overflow-hidden min-h-[200px] flex items-center justify-center">
     {#if isLoading}
-      <div class="loading-skeleton">
-        <svg class="spinner w-8 h-8 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" aria-hidden="true">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
-        </svg>
-        <p class="text-sm text-text-secondary dark:text-text-tertiary mt-2">Loading image...</p>
+      <div class="flex flex-col items-center gap-2 py-8">
+        <Icon name="refresh" size={18} className="spinner text-ink-2" />
+        <p class="meta">Loading image</p>
       </div>
     {/if}
 
@@ -44,173 +43,52 @@
       on:load={handleImageLoad}
       on:error={handleImageError}
       class:hidden={isLoading}
-      class="generated-image"
+      class="w-full h-auto max-h-[600px] object-contain block"
       loading="lazy"
     />
 
-    <div class="image-actions">
-      <button
-        on:click={downloadImage}
-        class="action-button"
-        title="Download image"
-        aria-label="Download image"
-      >
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-        </svg>
+    <div class="absolute top-3 right-3 flex gap-2">
+      <button on:click={downloadImage} class="btn-icon bg-surface border border-line" title="Download image" aria-label="Download image">
+        <Icon name="download" size={16} />
+      </button>
+      <button on:click={onClose} class="btn-icon bg-surface border border-line" title="Close" aria-label="Close image">
+        <Icon name="x" size={16} />
       </button>
     </div>
   </div>
 
   {#if prompt}
-    <div class="image-info">
-      <div class="info-section">
-        <h4 class="info-label">Prompt:</h4>
-        <p class="info-value">{prompt}</p>
+    <section class="panel" aria-label="Image details">
+      <div class="panel-head">
+        <h4 class="text-sm font-medium text-ink">Prompt</h4>
+        {#if metadata.width && metadata.height}
+          <span class="meta">{metadata.width}×{metadata.height}</span>
+        {/if}
       </div>
+      <p class="p-4 text-sm text-ink leading-relaxed">{prompt}</p>
 
-      {#if metadata}
-        <div class="info-grid">
+      {#if metadata.steps || metadata.seed !== null && metadata.seed !== undefined || metadata.negative_prompt}
+        <dl class="px-4 pb-4 grid grid-cols-2 gap-x-6 gap-y-2 border-t pt-3">
           {#if metadata.steps}
-            <div class="info-item">
-              <span class="info-label">Steps:</span>
-              <span class="info-value">{metadata.steps}</span>
+            <div class="flex items-baseline justify-between gap-2">
+              <dt class="meta">Steps</dt>
+              <dd class="figure-s text-ink-2">{metadata.steps}</dd>
             </div>
           {/if}
-
-          {#if metadata.width && metadata.height}
-            <div class="info-item">
-              <span class="info-label">Size:</span>
-              <span class="info-value">{metadata.width}×{metadata.height}</span>
-            </div>
-          {/if}
-
           {#if metadata.seed !== null && metadata.seed !== undefined}
-            <div class="info-item">
-              <span class="info-label">Seed:</span>
-              <span class="info-value">{metadata.seed}</span>
+            <div class="flex items-baseline justify-between gap-2">
+              <dt class="meta">Seed</dt>
+              <dd class="figure-s text-ink-2">{metadata.seed}</dd>
             </div>
           {/if}
-
           {#if metadata.negative_prompt}
-            <div class="info-section">
-              <h4 class="info-label">Negative Prompt:</h4>
-              <p class="info-value text-sm">{metadata.negative_prompt}</p>
+            <div class="col-span-2">
+              <dt class="meta">Negative prompt</dt>
+              <dd class="text-xs text-ink-2 mt-1 leading-relaxed">{metadata.negative_prompt}</dd>
             </div>
           {/if}
-        </div>
+        </dl>
       {/if}
-    </div>
+    </section>
   {/if}
 </div>
-
-<style>
-  .image-display {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-  }
-
-  .image-container {
-    position: relative;
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-    background: var(--color-surface-50);
-    min-height: 200px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .loading-skeleton {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 3rem;
-  }
-
-  .generated-image {
-    width: 100%;
-    height: auto;
-    display: block;
-    object-fit: contain;
-    max-height: 600px;
-  }
-
-  .generated-image.hidden {
-    display: none;
-  }
-
-  .image-actions {
-    position: absolute;
-    top: 1rem;
-    right: 1rem;
-    display: flex;
-    gap: 0.5rem;
-    opacity: 0;
-    transition: opacity 0.2s;
-  }
-
-  .image-container:hover .image-actions {
-    opacity: 1;
-  }
-
-  .action-button {
-    padding: 0.5rem;
-    border-radius: var(--radius-md);
-    background: rgba(0, 0, 0, 0.7);
-    color: white;
-    border: none;
-    cursor: pointer;
-    transition: all 0.2s;
-    backdrop-filter: blur(8px);
-  }
-
-  .action-button:hover {
-    background: rgba(0, 0, 0, 0.9);
-    transform: scale(1.05);
-  }
-
-  .image-info {
-    padding: 1rem;
-    background: var(--color-surface);
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--color-border);
-  }
-
-  .info-section {
-    margin-bottom: 1rem;
-  }
-
-  .info-section:last-child {
-    margin-bottom: 0;
-  }
-
-  .info-label {
-    font-size: 0.75rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    color: var(--color-text-secondary);
-    margin-bottom: 0.25rem;
-  }
-
-  .info-value {
-    font-size: 0.875rem;
-    color: var(--color-text-primary);
-  }
-
-  .info-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: 1rem;
-    margin-top: 1rem;
-  }
-
-  .info-item {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-</style>

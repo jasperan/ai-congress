@@ -9,8 +9,9 @@ import logging
 import os
 from typing import List
 
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 import time
@@ -49,6 +50,28 @@ app = FastAPI(
 
 # ── Middleware ──────────────────────────────────────────────────────────
 
+_SENSITIVE_HEADERS = {"x-api-key", "authorization", "cookie", "proxy-authorization"}
+
+
+_SENSITIVE_PARAMS = ("api_key", "apikey", "token", "key", "password", "secret", "auth")
+
+
+def _redact_params(params) -> dict:
+    """Query params safe for logging: credential-like keys are masked."""
+    return {
+        k: ("***" if any(m in k.lower() for m in _SENSITIVE_PARAMS) else v)
+        for k, v in dict(params).items()
+    }
+
+
+def _redact_headers(headers) -> dict:
+    """Header dict safe for logging: credential values are masked."""
+    return {
+        k: ("***" if k.lower() in _SENSITIVE_HEADERS else v)
+        for k, v in dict(headers).items()
+    }
+
+
 # Request logging middleware
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
@@ -60,17 +83,27 @@ async def log_requests(request: Request, call_next):
     from .state import security_ctx
     path = request.url.path
     if path.startswith("/api/") and not path.startswith("/api/observability"):
-        if path.startswith("/api/chat") or path.startswith("/api/deliberation"):
-            from .security import check_rate_limit
-            check_rate_limit(security_ctx.high_rate_limiter, request)
-        else:
-            from .security import check_rate_limit
-            check_rate_limit(security_ctx.rate_limiter, request)
+        from .security import check_rate_limit
+        limiter = (
+            security_ctx.high_rate_limiter
+            if path.startswith("/api/chat") or path.startswith("/api/deliberation")
+            else security_ctx.rate_limiter
+        )
+        try:
+            check_rate_limit(limiter, request)
+        except HTTPException as exc:
+            # HTTPException raised inside http middleware bypasses FastAPI's
+            # exception handlers and surfaces as a 500, so respond directly.
+            return JSONResponse(
+                status_code=exc.status_code,
+                content={"detail": exc.detail},
+                headers=exc.headers,
+            )
 
     # Log request
     logger.info(f"→ {request.method} {request.url.path}")
-    logger.debug(f"  Headers: {dict(request.headers)}")
-    logger.debug(f"  Query params: {dict(request.query_params)}")
+    logger.debug(f"  Headers: {_redact_headers(request.headers)}")
+    logger.debug(f"  Query params: {_redact_params(request.query_params)}")
 
     try:
         response = await call_next(request)

@@ -8,6 +8,7 @@ API security helpers (4.9.3–4.9.6).
 """
 from __future__ import annotations
 
+import hmac
 import logging
 import time
 from collections import defaultdict, deque
@@ -79,7 +80,7 @@ def create_require_api_key(enabled: bool, expected_key: str):
 
     async def require_api_key(request: Request) -> None:
         provided = request.headers.get("X-API-Key", "")
-        if provided != expected_key:
+        if not hmac.compare_digest(provided.encode(), expected_key.encode()):
             raise HTTPException(
                 status_code=401,
                 detail="Missing or invalid X-API-Key header",
@@ -100,6 +101,8 @@ class RateLimiter:
     ``limit_loopback`` is set.
     """
 
+    MAX_TRACKED_IPS = 10_000
+
     def __init__(self, limit: int = 60, window_s: float = 60.0, limit_loopback: bool = False):
         self.limit = limit
         self.window_s = window_s
@@ -107,10 +110,19 @@ class RateLimiter:
         self._hits: Dict[str, Deque[float]] = defaultdict(deque)
 
     def _client_ip(self, request: Request) -> str:
-        forwarded = request.headers.get("x-forwarded-for", "")
-        if forwarded:
-            return forwarded.split(",")[0].strip()
-        return request.client.host if request.client else "unknown"
+        peer = request.client.host if request.client else "unknown"
+        # X-Forwarded-For is client-controlled: only honour it when the direct
+        # peer is a local reverse proxy, otherwise any remote caller could send
+        # "X-Forwarded-For: 127.0.0.1" to dodge the limiter (loopback is exempt)
+        # or rotate fake IPs to grow the hit table without bound.
+        if peer in ("127.0.0.1", "::1"):
+            forwarded = request.headers.get("x-forwarded-for", "")
+            # Rightmost entry: the one appended by our own proxy. Earlier
+            # entries are whatever the client chose to send.
+            hops = [h.strip() for h in forwarded.split(",") if h.strip()]
+            if hops:
+                return hops[-1]
+        return peer
 
     def is_allowed(self, request: Request) -> Tuple[bool, int]:
         ip = self._client_ip(request)
@@ -120,6 +132,10 @@ class RateLimiter:
         q = self._hits[ip]
         while q and now - q[0] > self.window_s:
             q.popleft()
+        if len(self._hits) > self.MAX_TRACKED_IPS:
+            # Drop idle entries so the table cannot grow without bound.
+            for stale_ip in [k for k, v in self._hits.items() if k != ip and (not v or now - v[-1] > self.window_s)]:
+                del self._hits[stale_ip]
         if len(q) >= self.limit:
             return False, max(0, self.limit - len(q))
         q.append(now)

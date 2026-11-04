@@ -2,6 +2,7 @@
   // ObservabilityDashboard — the congress "control room" (3.7.5):
   // leaderboard, circuit breakers, calibration, recent runs, event logger.
   import { onMount } from 'svelte'
+  import Icon from '../ui/Icon.svelte'
 
   let summary = null
   let loading = true
@@ -45,12 +46,8 @@
     return { obs, acc: obs > 0 ? correct / obs : 0 }
   }
 
-  function statusColor(state) {
-    return {
-      CLOSED: 'bg-success-50 dark:bg-success-900/30 text-success-700 dark:text-success-300 border-success-200 dark:border-success-800',
-      OPEN: 'bg-danger-50 dark:bg-danger-900/30 text-danger-700 dark:text-danger-300 border-danger-200 dark:border-danger-800',
-      HALF_OPEN: 'bg-warning-50 dark:bg-warning-900/30 text-warning-700 dark:text-warning-300 border-warning-200 dark:border-warning-800',
-    }[state] || 'bg-surface-100 dark:bg-surface-800 text-text-secondary dark:text-text-tertiary border-surface-200 dark:border-surface-700'
+  function breakerState(state) {
+    return { CLOSED: 'state-ok', OPEN: 'state-alert', HALF_OPEN: 'state-warn' }[state] || ''
   }
 
   async function load() {
@@ -78,13 +75,13 @@
 </script>
 
 <div class="space-y-6">
-  <div class="flex items-center justify-between flex-wrap gap-3">
+  <div class="flex items-end justify-between flex-wrap gap-3">
     <div>
-      <h2 class="text-xl font-bold text-text-primary dark:text-text-primary">🛰️ Observability</h2>
-      <p class="text-sm text-text-secondary dark:text-text-tertiary">The congress control room — what the models have learned.</p>
+      <p class="eyebrow">Control room</p>
+      <h2 class="text-2xl font-medium text-ink mt-1 tracking-tight">What the chamber has learned</h2>
     </div>
-    <div class="flex items-center space-x-3">
-      <label class="flex items-center space-x-2 text-sm text-text-secondary dark:text-text-tertiary cursor-pointer">
+    <div class="flex items-center gap-4">
+      <label class="flex items-center gap-2 label cursor-pointer">
         <input
           type="checkbox"
           bind:checked={autoRefresh}
@@ -92,222 +89,261 @@
             if (autoRefresh) refreshTimer = setInterval(load, 15000)
             else if (refreshTimer) clearInterval(refreshTimer)
           }}
-          class="toggle-switch {autoRefresh ? 'checked' : ''}"
+          class="toggle-switch"
         />
         <span>Auto-refresh</span>
       </label>
-      <button on:click={load} class="btn-primary text-sm px-4 py-2" disabled={loading}>
-        {loading ? 'Refreshing…' : '↻ Refresh'}
+      <button on:click={load} class="btn-secondary" disabled={loading}>
+        <Icon name="refresh" className={loading ? 'spinner' : ''} />
+        {loading ? 'Refreshing' : 'Refresh'}
       </button>
     </div>
   </div>
 
   {#if error}
-    <div class="card p-4 bg-danger-50 dark:bg-danger-900/20 border-danger-200 dark:border-danger-800">
-      <p class="text-sm text-danger-700 dark:text-danger-300">⚠️ {error}</p>
+    <div class="border-l-2 border-line-strong pl-3 py-1">
+      <p class="text-sm text-ink flex items-center gap-2">
+        <Icon name="alert" />
+        {error}
+      </p>
     </div>
   {/if}
 
   {#if loading && !summary}
-    <div class="flex justify-center py-16">
-      <div class="spinner h-8 w-8 text-primary-500" aria-label="Loading"></div>
+    <div class="flex items-center gap-2 text-ink-2 py-16">
+      <Icon name="refresh" className="spinner" />
+      <span class="text-sm">Reading the record.</span>
     </div>
   {:else if summary}
-    <!-- KPI row -->
+    <!-- KPI row: figures first, labels quiet -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="card p-4">
-        <p class="text-xs font-semibold text-text-secondary dark:text-text-tertiary uppercase tracking-wide">Models tracked</p>
-        <p class="text-3xl font-bold text-text-primary dark:text-text-primary mt-1">{leaderboard.length}</p>
+      <div class="panel p-5">
+        <p class="meta">Models tracked</p>
+        <p class="figure text-2xl text-ink mt-1">{leaderboard.length}</p>
       </div>
-      <div class="card p-4">
-        <p class="text-xs font-semibold text-text-secondary dark:text-text-tertiary uppercase tracking-wide">Open breakers</p>
-        <p class="text-3xl font-bold {breakerOpen > 0 ? 'text-danger-600 dark:text-danger-400' : 'text-success-600 dark:text-success-400'} mt-1">{breakerOpen}</p>
+      <div class="panel p-5">
+        <p class="meta">Open breakers</p>
+        <p class="figure text-2xl mt-1 {breakerOpen > 0 ? 'text-brass' : 'text-ink'}">{breakerOpen}</p>
       </div>
-      <div class="card p-4">
-        <p class="text-xs font-semibold text-text-secondary dark:text-text-tertiary uppercase tracking-wide">Recent runs</p>
-        <p class="text-3xl font-bold text-text-primary dark:text-text-primary mt-1">{runs.length}</p>
+      <div class="panel p-5">
+        <p class="meta">Recent runs</p>
+        <p class="figure text-2xl text-ink mt-1">{runs.length}</p>
       </div>
-      <div class="card p-4">
-        <p class="text-xs font-semibold text-text-secondary dark:text-text-tertiary uppercase tracking-wide">Fallback events</p>
-        <p class="text-3xl font-bold text-text-primary dark:text-text-primary mt-1">{eventLogger.fallback_hits || 0}</p>
+      <div class="panel p-5">
+        <p class="meta">Fallback events</p>
+        <p class="figure text-2xl text-ink mt-1">{eventLogger.fallback_hits || 0}</p>
         {#if eventLogger.fallback_hits > 0}
-          <p class="text-[11px] text-warning-600 dark:text-warning-400">Oracle down → JSONL</p>
+          <p class="meta mt-1">Oracle down → JSONL</p>
         {/if}
       </div>
     </div>
 
     <div class="grid lg:grid-cols-2 gap-6">
-      <!-- Leaderboard -->
-      <div class="card p-4 space-y-3">
-        <h3 class="text-sm font-bold text-text-primary dark:text-text-primary">🏆 Model Leaderboard</h3>
+      <!-- Leaderboard: the one chart on this screen -->
+      <section class="panel" aria-label="Model leaderboard">
+        <div class="panel-head">
+          <h3 class="text-sm font-medium text-ink">Leaderboard</h3>
+          <span class="meta">weight · runs</span>
+        </div>
         {#if leaderboard.length === 0}
-          <p class="text-sm text-text-secondary dark:text-text-tertiary">No learning data yet — run a session and the weights will adapt.</p>
+          <p class="p-5 text-sm text-ink-2">No learning data yet — run a session and the weights will adapt.</p>
         {:else}
-          {#each leaderboard as row, i}
-            <div class="flex items-center gap-3">
-              <span class="w-5 text-sm font-bold text-text-tertiary text-right shrink-0">{i + 1}</span>
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center justify-between gap-2">
-                  <p class="text-sm font-medium text-text-primary dark:text-text-primary truncate">{row.model}</p>
-                  <p class="text-xs text-text-secondary dark:text-text-tertiary whitespace-nowrap">
-                    {row.win_rate > 0 ? `${Math.round(row.win_rate * 100)}% win · ` : ''}{row.participations} runs
-                  </p>
+          <ol class="p-5 space-y-3">
+            {#each leaderboard as row, i}
+              <li class="tally-row">
+                <div class="min-w-0">
+                  <div class="flex items-baseline gap-2">
+                    <span class="figure-s text-ink-3 w-4">{i + 1}</span>
+                    <p class="text-sm text-ink truncate {i === 0 ? 'font-medium' : ''}">{row.model}</p>
+                  </div>
+                  <div class="tally-track mt-1.5 ml-6">
+                    <div class="tally-fill" class:leading={i === 0} style="width: {Math.max(2, (row.weight / maxWeight) * 100)}%"></div>
+                  </div>
                 </div>
-                <div class="h-2 rounded bg-surface-100 dark:bg-surface-800 overflow-hidden mt-1">
-                  <div class="h-full rounded bg-primary-500" style="width: {Math.max(2, (row.weight / maxWeight) * 100)}%"></div>
+                <div class="text-right">
+                  <p class="figure text-xs {i === 0 ? 'text-brass' : 'text-ink-2'}">{(row.weight * 100).toFixed(0)}</p>
+                  <p class="meta">{row.participations} runs</p>
+                </div>
+              </li>
+            {/each}
+          </ol>
+        {/if}
+      </section>
+
+      <!-- Breakers + calibration -->
+      <section class="panel" aria-label="Circuit breakers and calibration">
+        <div class="panel-head">
+          <h3 class="text-sm font-medium text-ink">Circuit breakers</h3>
+          <span class="meta">{Object.keys(breakers).length} monitored</span>
+        </div>
+        <div class="px-5 py-4 space-y-2">
+          {#if Object.keys(breakers).length === 0}
+            <p class="text-sm text-ink-2">All breakers closed — no model has been failing.</p>
+          {:else}
+            {#each Object.entries(breakers) as [model, info]}
+              <div class="flex items-center justify-between gap-3">
+                <p class="text-sm text-ink truncate">{model}</p>
+                <div class="flex items-center gap-2">
+                  {#if info.last_failure_age_s != null}
+                    <span class="figure-s text-ink-3">{Math.round(info.last_failure_age_s)}s ago</span>
+                  {/if}
+                  <span class="state {breakerState(info.state)}">{info.state.toLowerCase()}</span>
                 </div>
               </div>
-              <span class="w-14 text-sm font-bold text-primary-600 dark:text-primary-400 text-right shrink-0">{(row.weight * 100).toFixed(0)}</span>
-            </div>
-          {/each}
-        {/if}
-      </div>
+            {/each}
+          {/if}
+        </div>
 
-      <!-- Circuit breakers -->
-      <div class="card p-4 space-y-3">
-        <h3 class="text-sm font-bold text-text-primary dark:text-text-primary">🛡️ Circuit Breakers</h3>
-        {#if Object.keys(breakers).length === 0}
-          <p class="text-sm text-text-secondary dark:text-text-tertiary">All breakers closed — no model has been failing.</p>
-        {:else}
-          {#each Object.entries(breakers) as [model, info]}
-            <div class="flex items-center justify-between gap-3">
-              <p class="text-sm font-medium text-text-primary dark:text-text-primary truncate">{model}</p>
-              <div class="flex items-center gap-2">
-                {#if info.last_failure_age_s != null}
-                  <span class="text-[11px] text-text-tertiary">{Math.round(info.last_failure_age_s)}s ago</span>
-                {/if}
-                <span class="text-[10px] px-2 py-0.5 rounded-full border font-medium {statusColor(info.state)}">{info.state}</span>
+        <div class="panel-head border-t">
+          <h3 class="text-sm font-medium text-ink">Calibration</h3>
+          <span class="meta">observations</span>
+        </div>
+        <div class="px-5 py-4 space-y-2">
+          {#if Object.keys(calibration).length === 0}
+            <p class="text-sm text-ink-2">No calibration observations yet.</p>
+          {:else}
+            {#each Object.entries(calibration) as [model]}
+              {@const s = calibrationSummary(model)}
+              <div class="flex items-center justify-between gap-3">
+                <p class="text-sm text-ink truncate">{model}</p>
+                <div class="flex items-center gap-3">
+                  {#if s.obs > 0}<span class="figure-s text-ink-2">{Math.round(s.acc * 100)}% acc</span>{/if}
+                  <span class="meta">{s.obs} obs</span>
+                </div>
               </div>
-            </div>
-          {/each}
-        {/if}
-
-        <h3 class="text-sm font-bold text-text-primary dark:text-text-primary pt-3 border-t border-surface-200 dark:border-surface-700">📈 Calibration</h3>
-        {#if Object.keys(calibration).length === 0}
-          <p class="text-sm text-text-secondary dark:text-text-tertiary">No calibration observations yet.</p>
-        {:else}
-          {#each Object.entries(calibration) as [model]}
-            {@const s = calibrationSummary(model)}
-            <div class="flex items-center justify-between gap-3">
-              <p class="text-sm font-medium text-text-primary dark:text-text-primary truncate">{model}</p>
-              <div class="flex items-center gap-2">
-                {#if s.obs > 0}<span class="text-[11px] text-text-tertiary">{Math.round(s.acc * 100)}% acc</span>{/if}
-                <span class="text-xs text-text-secondary dark:text-text-tertiary whitespace-nowrap">{s.obs} obs</span>
-              </div>
-            </div>
-          {/each}
-        {/if}
-      </div>
+            {/each}
+          {/if}
+        </div>
+      </section>
     </div>
 
-    <!-- L3: Calibration curves + MoE routing -->
     <div class="grid lg:grid-cols-2 gap-6">
       <!-- Calibration curves -->
-      <div class="card p-4 space-y-3">
-        <h3 class="text-sm font-bold text-text-primary dark:text-text-primary">📐 Calibration Curves</h3>
-        <p class="text-xs text-text-secondary dark:text-text-tertiary">Observed accuracy per reported-confidence bin (points = bins, height = accuracy).</p>
-        {#if calibrationCurves.length === 0}
-          <p class="text-sm text-text-secondary dark:text-text-tertiary">No calibrated observations yet — confidence never calibrated if a bin is thin.</p>
-        {:else}
-          {#each calibrationCurves as curve}
-            <div class="space-y-1">
-              <div class="flex items-center justify-between gap-2">
-                <p class="text-sm font-medium text-text-primary dark:text-text-primary truncate">{curve.model}</p>
-                <p class="text-[11px] text-text-tertiary">{curve.points.length} bins</p>
+      <section class="panel" aria-label="Calibration curves">
+        <div class="panel-head">
+          <h3 class="text-sm font-medium text-ink">Calibration curves</h3>
+          <span class="meta">accuracy per confidence bin</span>
+        </div>
+        <div class="p-5 space-y-4">
+          {#if calibrationCurves.length === 0}
+            <p class="text-sm text-ink-2">No calibrated observations yet — a bin stays thin until confidence is measured.</p>
+          {:else}
+            {#each calibrationCurves as curve}
+              <div>
+                <div class="flex items-baseline justify-between gap-2">
+                  <p class="text-sm text-ink truncate">{curve.model}</p>
+                  <p class="meta">{curve.points.length} bins</p>
+                </div>
+                <svg viewBox="0 0 180 44" class="w-full h-11 mt-1" preserveAspectRatio="none" role="img" aria-label={`Calibration curve for ${curve.model}`}>
+                  <line x1="4" y1="40" x2="176" y2="40" stroke="var(--line-strong)" stroke-width="1" />
+                  <polyline points={curvePoints(curve.points)} fill="none" stroke="var(--brass)" stroke-width="1.5" />
+                  {#each curve.points as p, i}
+                    {@const last = i === curve.points.length - 1}
+                    <circle
+                      cx={String(4 + (i / Math.max(1, curve.points.length - 1)) * 172)}
+                      cy={String(40 - Math.min(1, Math.max(0, p.accuracy || 0)) * 36)}
+                      r={last ? '2.5' : '2'}
+                      fill={last ? 'var(--ink)' : 'var(--brass)'}
+                    >
+                      <title>{(p.bin || '')}: {Math.round((p.accuracy || 0) * 100)}% (n={p.n})</title>
+                    </circle>
+                  {/each}
+                </svg>
               </div>
-              <svg viewBox="0 0 180 44" class="w-full h-11" preserveAspectRatio="none">
-                <line x1="4" y1="40" x2="176" y2="40" stroke="currentColor" class="text-surface-300 dark:text-surface-600" stroke-width="1" />
-                <polyline points={curvePoints(curve.points)} fill="none" stroke="#3b82f6" stroke-width="1.5" />
-                {#each curve.points as p, i}
-                  {@const last = i === curve.points.length - 1}
-                  <circle cx={String(4 + (i / Math.max(1, curve.points.length - 1)) * 172)} cy={String(40 - Math.min(1, Math.max(0, p.accuracy || 0)) * 36)} r="2" fill={last ? '#22c55e' : '#3b82f6'}>
-                    <title>{(p.bin || '')}: {Math.round((p.accuracy || 0) * 100)}% (n={p.n})</title>
-                  </circle>
-                {/each}
-              </svg>
-            </div>
-          {/each}
-        {/if}
-      </div>
+            {/each}
+          {/if}
+        </div>
+      </section>
 
       <!-- MoE routing -->
-      <div class="card p-4 space-y-3">
-        <h3 class="text-sm font-bold text-text-primary dark:text-text-primary">🧭 MoE Routing</h3>
-        {#if moeEntries.length === 0}
-          <p class="text-sm text-text-secondary dark:text-text-tertiary">No routing statistics yet.</p>
+      <section class="panel" aria-label="MoE routing">
+        <div class="panel-head">
+          <h3 class="text-sm font-medium text-ink">MoE routing</h3>
+          <span class="meta">{moeEntries.length} routes</span>
+        </div>
+        <div class="px-5 py-4 space-y-2">
+          {#if moeEntries.length === 0}
+            <p class="text-sm text-ink-2">No routing statistics yet.</p>
+          {:else}
+            {#each moeEntries as [route, count]}
+              <div class="flex items-center justify-between gap-3">
+                <p class="figure-s text-ink-2 truncate">{route}</p>
+                <span class="figure-s text-ink-3">{count}</span>
+              </div>
+            {/each}
+          {/if}
+        </div>
+      </section>
+    </div>
+
+    <!-- Domain win rates -->
+    <section class="panel" aria-label="Domain win rates">
+      <div class="panel-head">
+        <h3 class="text-sm font-medium text-ink">Domain win rates</h3>
+        <span class="meta">positive feedback share</span>
+      </div>
+      <div class="p-5 space-y-4">
+        {#if domainWinRates.length === 0}
+          <p class="text-sm text-ink-2">No domain-tagged feedback yet — send feedback with a domain to populate this.</p>
         {:else}
-          {#each moeEntries as [route, count]}
-            <div class="flex items-center justify-between gap-3">
-              <p class="text-sm font-medium text-text-primary dark:text-text-primary truncate font-mono text-xs">{route}</p>
-              <span class="text-xs text-text-secondary dark:text-text-tertiary">{count}</span>
+          {#each domainWinRates as d}
+            <div>
+              <div class="flex items-baseline justify-between gap-2">
+                <p class="text-sm text-ink">{d.domain}</p>
+                <p class="meta">{d.feedback_count} ratings · {Math.round(d.win_rate * 100)}% positive</p>
+              </div>
+              <div class="tally-track mt-1.5">
+                <div class="tally-fill" style="width: {Math.max(0, d.win_rate * 100)}%"></div>
+              </div>
+              {#if (d.top_models || []).length > 0}
+                <div class="flex flex-wrap gap-1.5 mt-2">
+                  {#each d.top_models as m}
+                    <span class="state">
+                      {m.model} · {Math.round(m.win_rate * 100)}% ({m.positive}/{m.positive + m.negative})
+                    </span>
+                  {/each}
+                </div>
+              {/if}
             </div>
           {/each}
         {/if}
       </div>
-    </div>
-
-    <!-- L3: Domain win rates -->
-    <div class="card p-4 space-y-3">
-      <h3 class="text-sm font-bold text-text-primary dark:text-text-primary">🎯 Domain Win Rates</h3>
-      {#if domainWinRates.length === 0}
-        <p class="text-sm text-text-secondary dark:text-text-tertiary">No domain-tagged feedback yet — send feedback with a domain to populate this.</p>
-      {:else}
-        {#each domainWinRates as d}
-          <div class="space-y-1">
-            <div class="flex items-center justify-between gap-2">
-              <p class="text-sm font-medium text-text-primary dark:text-text-primary">{d.domain}</p>
-              <p class="text-xs text-text-secondary dark:text-text-tertiary">
-                {d.feedback_count} ratings · {Math.round(d.win_rate * 100)}% positive
-              </p>
-            </div>
-            <div class="h-2 rounded bg-surface-100 dark:bg-surface-800 overflow-hidden">
-              <div class="h-full rounded bg-gradient-to-r from-success-500 to-primary-500" style="width: {Math.max(0, d.win_rate * 100)}%"></div>
-            </div>
-            {#if (d.top_models || []).length > 0}
-              <div class="flex flex-wrap gap-1.5 pt-1">
-                {#each d.top_models as m}
-                  <span class="text-[10px] px-2 py-0.5 rounded-full border border-surface-200 dark:border-surface-700 text-text-secondary dark:text-text-tertiary">
-                    {m.model} · {Math.round(m.win_rate * 100)}% ({m.positive}/{m.positive + m.negative})
-                  </span>
-                {/each}
-              </div>
-            {/if}
-          </div>
-        {/each}
-      {/if}
-    </div>
+    </section>
 
     <!-- Recent runs -->
-    <div class="card p-4 space-y-2">
-      <h3 class="text-sm font-bold text-text-primary dark:text-text-primary">🕐 Recent Runs</h3>
+    <section class="panel" aria-label="Recent runs">
+      <div class="panel-head">
+        <h3 class="text-sm font-medium text-ink">Recent runs</h3>
+        <span class="meta">{runs.length}</span>
+      </div>
       {#if runs.length === 0}
-        <p class="text-sm text-text-secondary dark:text-text-tertiary">No enhanced-pipeline runs yet.</p>
+        <p class="p-5 text-sm text-ink-2">No enhanced-pipeline runs yet.</p>
       {:else}
         <div class="overflow-x-auto">
           <table class="w-full text-sm">
             <thead>
-              <tr class="text-left text-xs text-text-tertiary uppercase tracking-wide">
-                <th class="py-2 pr-4">Run</th>
-                <th class="py-2 pr-4">Query</th>
-                <th class="py-2 pr-4">Status</th>
-                <th class="py-2 pr-4">Duration</th>
-                <th class="py-2">Events</th>
+              <tr class="border-b border-line">
+                <th class="text-left meta font-normal py-2 px-5">Run</th>
+                <th class="text-left meta font-normal py-2 pr-4">Query</th>
+                <th class="text-left meta font-normal py-2 pr-4">Status</th>
+                <th class="text-left meta font-normal py-2 pr-4">Duration</th>
+                <th class="text-left meta font-normal py-2 pr-5">Events</th>
               </tr>
             </thead>
             <tbody>
               {#each runs as run}
-                <tr class="border-t border-surface-100 dark:border-surface-800">
-                  <td class="py-2 pr-4 font-mono text-xs text-text-secondary dark:text-text-tertiary">{run.run_id.slice(0, 8)}</td>
-                  <td class="py-2 pr-4 text-text-primary dark:text-text-primary max-w-xs truncate">{run.query || '(no query)'}</td>
-                  <td class="py-2 pr-4"><span class="text-xs text-primary-600 dark:text-primary-400">{run.status}</span></td>
-                  <td class="py-2 pr-4 text-xs text-text-secondary dark:text-text-tertiary">{run.duration_seconds != null ? `${run.duration_seconds.toFixed(1)}s` : '—'}</td>
-                  <td class="py-2 text-xs text-text-secondary dark:text-text-tertiary">{run.event_count}</td>
+                <tr class="border-b border-line last:border-0">
+                  <td class="figure-s text-ink-3 py-2 pl-5 pr-4">{run.run_id.slice(0, 8)}</td>
+                  <td class="text-ink py-2 pr-4 max-w-xs truncate">{run.query || '(no query)'}</td>
+                  <td class="py-2 pr-4"><span class="state">{run.status}</span></td>
+                  <td class="figure-s text-ink-3 py-2 pr-4">{run.duration_seconds != null ? `${run.duration_seconds.toFixed(1)}s` : '—'}</td>
+                  <td class="figure-s text-ink-3 py-2 pr-5">{run.event_count}</td>
                 </tr>
               {/each}
             </tbody>
           </table>
         </div>
       {/if}
-    </div>
+    </section>
   {/if}
 </div>

@@ -22,8 +22,8 @@ function createRng(seed: number) {
 const ALPHA = 0.3;           // EMA smoothing factor
 const K = 32;                // ELO K-factor
 const MAX_ROUNDS = 10;       // total simulation rounds
-const COLORS = ["#38bdf8", "#f472b6", "#4ade80", "#facc15", "#a78bfa"];
-const mono = "var(--font-mono), monospace";
+const COLORS = ["#24211c", "#4b4438", "#6d5833", "#746a58", "#625a4b"];
+const mono = "var(--font-mono), ui-monospace, monospace";
 
 interface Model {
   name: string;
@@ -193,19 +193,16 @@ export default function ELORatingWidget() {
   /*  RENDER                                                           */
   /* ================================================================ */
   return (
-    <div className="widget-container ch8">
-      <div className="widget-label">Interactive &middot; Learning &amp; Adaptation</div>
+    <div className="widget-container">
+      <div className="widget-label">ELO rating and running weights</div>
 
-      {/* Header + controls */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-        <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 600, color: "#e4e4e7" }}>
-          ELO Rating &amp; Dynamic Weights
-        </h3>
+      {/* Controls */}
+      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", marginBottom: 16 }}>
         <div style={{ display: "flex", gap: 8 }}>
           <button className="btn-mono" onClick={simulateRound}
             disabled={simulating || roundNum >= MAX_ROUNDS}
             style={{ opacity: simulating || roundNum >= MAX_ROUNDS ? 0.4 : 1 }}>
-            {simulating ? "Simulating..." : roundNum >= MAX_ROUNDS ? "Complete" : `Simulate Round ${roundNum + 1}`}
+            {simulating ? "Simulating..." : roundNum >= MAX_ROUNDS ? "Complete" : `Simulate round ${roundNum + 1}`}
           </button>
           <button className="btn-mono" onClick={handleReset}>Reset</button>
         </div>
@@ -219,73 +216,86 @@ export default function ELORatingWidget() {
           const fb = flash?.idx === i ? flash.type : null;
           return (
             <div key={m.name} style={{
-              background: isWinner ? "rgba(74,222,128,0.12)"
-                : isActive ? "rgba(56,189,248,0.08)" : "rgba(255,255,255,0.02)",
-              border: `1px solid ${isWinner ? "rgba(74,222,128,0.4)"
-                : isActive ? "rgba(56,189,248,0.3)" : "rgba(255,255,255,0.08)"}`,
-              borderRadius: 8, padding: "10px 10px 8px",
-              transition: "all 0.2s", position: "relative", overflow: "hidden",
+              background: isWinner ? "var(--brass-soft)" : isActive ? "var(--surface-2)" : "var(--surface)",
+              border: `1px solid ${isWinner ? "var(--brass)" : isActive ? "var(--line-strong)" : "var(--line)"}`,
+              borderRadius: 8, padding: "12px 10px 10px",
+              transition: "background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1)",
+              position: "relative", overflow: "hidden",
             }}>
               {/* Feedback flash overlay */}
               {fb && (
                 <div style={{
                   position: "absolute", inset: 0, pointerEvents: "none",
-                  background: fb === "up" ? "rgba(74,222,128,0.15)" : "rgba(244,63,94,0.15)",
-                  animation: "fadeIn 0.1s ease-out",
+                  background: fb === "up" ? "rgba(51,100,63,0.12)" : "rgba(154,63,54,0.12)",
                 }} />
               )}
 
               {/* Name + trend arrow */}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                <span style={{ fontSize: "0.78rem", fontWeight: 600, color: COLORS[i] }}>{m.name}</span>
-                <span style={{ fontSize: "0.72rem" }}>
-                  {m.trend === "up" && <span style={{ color: "#4ade80" }}>&#9650;</span>}
-                  {m.trend === "down" && <span style={{ color: "#f43f5e" }}>&#9660;</span>}
-                  {m.trend === "stable" && <span style={{ color: "#a1a1aa" }}>&#8212;</span>}
+                <span style={{ fontSize: "0.8125rem", color: "#24211c" }}>{m.name}</span>
+                <span style={{ fontSize: "0.75rem" }}>
+                  {m.trend === "up" && <span style={{ color: "#33643f" }}>&#9650;</span>}
+                  {m.trend === "down" && <span style={{ color: "#9a3f36" }}>&#9660;</span>}
+                  {m.trend === "stable" && <span style={{ color: "#746a58" }}>&#8212;</span>}
                 </span>
               </div>
 
               {/* ELO number */}
-              <div style={{ fontSize: "1.2rem", fontWeight: 700, color: "#e4e4e7", marginBottom: 4 }}>
+              <div style={{ fontSize: "1.2rem", fontWeight: 500, color: "#24211c", marginBottom: 4 }}>
                 {m.elo}
               </div>
 
               {/* Weight bar */}
               <div style={{ marginBottom: 4 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.65rem", color: "#a1a1aa", marginBottom: 2 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.75rem", color: "#746a58", marginBottom: 2 }}>
                   <span>Weight</span><span>{m.weight.toFixed(2)}</span>
                 </div>
-                <div style={{ height: 4, background: "rgba(255,255,255,0.06)", borderRadius: 2, overflow: "hidden" }}>
+                <div style={{ height: 4, background: "rgba(36,33,28,0.05)", borderRadius: 2, overflow: "hidden" }}>
                   <div style={{
                     height: "100%", width: `${m.weight * 100}%`,
                     background: COLORS[i], borderRadius: 2,
-                    transition: "width 0.4s ease", opacity: 0.7,
+                    transition: "width 400ms cubic-bezier(0.22, 1, 0.36, 1)",
                   }} />
                 </div>
               </div>
 
               {/* Win rate */}
-              <div style={{ fontSize: "0.65rem", color: "#a1a1aa", marginBottom: 6 }}>
-                Win rate: {m.rounds > 0 ? `${Math.round((m.wins / m.rounds) * 100)}%` : "--"}
+              <div style={{ fontSize: "0.75rem", color: "#746a58", marginBottom: 6 }}>
+                Win rate {m.rounds > 0 ? `${Math.round((m.wins / m.rounds) * 100)}%` : "—"}
               </div>
 
-              {/* Thumbs up / down */}
+              {/* Feedback */}
               <div style={{ display: "flex", gap: 4 }}>
-                <button className="btn-mono" onClick={() => handleFeedback(i, "up")}
-                  style={{ flex: 1, padding: "2px 0", fontSize: "0.72rem", textAlign: "center" }}
-                  title="Positive feedback">&#128077;</button>
-                <button className="btn-mono" onClick={() => handleFeedback(i, "down")}
-                  style={{ flex: 1, padding: "2px 0", fontSize: "0.72rem", textAlign: "center" }}
-                  title="Negative feedback">&#128078;</button>
+                <button
+                  className="btn-mono"
+                  onClick={() => handleFeedback(i, "up")}
+                  style={{ flex: 1, padding: 0, height: 26 }}
+                  aria-label={`Raise the weight of ${m.name}`}
+                  title="Raise weight"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 19V5M6 11l6-6 6 6" />
+                  </svg>
+                </button>
+                <button
+                  className="btn-mono"
+                  onClick={() => handleFeedback(i, "down")}
+                  style={{ flex: 1, padding: 0, height: 26 }}
+                  aria-label={`Lower the weight of ${m.name}`}
+                  title="Lower weight"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 5v14M6 13l6 6 6-6" />
+                  </svg>
+                </button>
               </div>
 
               {/* Winner badge */}
               {isWinner && (
                 <div style={{
-                  position: "absolute", top: 4, right: 6, fontSize: "0.6rem",
-                  fontWeight: 700, color: "#4ade80", textTransform: "uppercase",
-                  letterSpacing: "0.05em",
-                }}>Winner</div>
+                  position: "absolute", top: 4, right: 8, fontSize: "0.6875rem",
+                  color: "#6d5833",
+                }}>winner</div>
               )}
             </div>
           );
@@ -296,19 +306,19 @@ export default function ELORatingWidget() {
       <div style={{ display: "flex", gap: 16, marginBottom: 16, flexWrap: "wrap" }}>
         {/* ELO history line chart */}
         <div style={{ flex: "1 1 320px", minWidth: 0 }}>
-          <div style={{ fontSize: "0.72rem", color: "#a1a1aa", marginBottom: 6, fontFamily: mono }}>
-            ELO Rating Over Time
+          <div style={{ fontSize: "0.75rem", color: "#746a58", marginBottom: 8, fontFamily: mono }}>
+            ELO rating over time
           </div>
-          <svg viewBox={`0 0 ${cW} ${cH}`} style={{ width: "100%", height: "auto", maxHeight: 200 }}>
+          <svg data-diagram viewBox={`0 0 ${cW} ${cH}`} style={{ width: "100%", height: "auto", maxHeight: 200 }}>
             {/* Horizontal grid + Y labels */}
             {[0, 0.25, 0.5, 0.75, 1].map((f) => {
               const y = pT + plotH * (1 - f);
               return (
                 <g key={f}>
                   <line x1={pL} y1={y} x2={pL + plotW} y2={y}
-                    stroke="rgba(255,255,255,0.06)" strokeWidth={0.5} />
+                    stroke="rgba(36,33,28,0.05)" strokeWidth={0.5} />
                   <text x={pL - 4} y={y + 3} textAnchor="end"
-                    fill="#a1a1aa" fontSize={8} fontFamily="monospace">
+                    fill="#746a58" fontSize={11} fontFamily="var(--font-mono), ui-monospace, monospace">
                     {Math.round(minE + eloRange * f)}
                   </text>
                 </g>
@@ -318,12 +328,14 @@ export default function ELORatingWidget() {
             {/* X-axis round labels */}
             {Array.from({ length: Math.min(MAX_ROUNDS + 1, roundNum + 1) }, (_, i) => i).map((r) => (
               <text key={r} x={toX(r)} y={cH - 4} textAnchor="middle"
-                fill="#a1a1aa" fontSize={8} fontFamily="monospace">{r}</text>
+                fill="#746a58" fontSize={11} fontFamily="var(--font-mono), ui-monospace, monospace">{r}</text>
             ))}
 
             {/* Model lines */}
             {COLORS.map((color, mi) => {
-              if (history.length < 2) return null;
+              if (history.length < 2) {
+                return <circle key={mi} cx={toX(0)} cy={toY(history[0].elos[mi])} r={3} fill={color} />;
+              }
               const pts = history.map((h) => `${toX(h.round)},${toY(h.elos[mi])}`).join(" ");
               const last = history[history.length - 1];
               return (
@@ -343,15 +355,15 @@ export default function ELORatingWidget() {
 
             {/* Axis lines */}
             <line x1={pL} y1={pT} x2={pL} y2={pT + plotH}
-              stroke="rgba(255,255,255,0.1)" strokeWidth={0.5} />
+              stroke="rgba(36,33,28,0.07)" strokeWidth={0.5} />
             <line x1={pL} y1={pT + plotH} x2={pL + plotW} y2={pT + plotH}
-              stroke="rgba(255,255,255,0.1)" strokeWidth={0.5} />
+              stroke="rgba(36,33,28,0.07)" strokeWidth={0.5} />
           </svg>
 
           {/* Legend */}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 4 }}>
             {models.map((m, i) => (
-              <div key={m.name} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "0.65rem", color: "#a1a1aa" }}>
+              <div key={m.name} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.6875rem", color: "#746a58" }}>
                 <div style={{ width: 8, height: 8, borderRadius: 2, background: COLORS[i], opacity: 0.8 }} />
                 {m.name}
               </div>
@@ -360,14 +372,14 @@ export default function ELORatingWidget() {
         </div>
 
         {/* Confidence calibration mini chart */}
-        <div style={{ flex: "0 0 200px" }}>
-          <div style={{ fontSize: "0.72rem", color: "#a1a1aa", marginBottom: 6, fontFamily: mono }}>
-            Confidence Calibration
+        <div style={{ flex: "0 0 240px" }}>
+          <div style={{ fontSize: "0.75rem", color: "#746a58", marginBottom: 8, fontFamily: mono }}>
+            Confidence calibration
           </div>
           <svg viewBox={`0 0 ${calW} ${calH}`} style={{ width: "100%", height: "auto", maxHeight: 160 }}>
             {/* Perfect calibration diagonal (dashed) */}
             <line x1={calP} y1={calP + calPH} x2={calP + calPW} y2={calP}
-              stroke="rgba(255,255,255,0.12)" strokeWidth={1} strokeDasharray="3 3" />
+              stroke="rgba(36,33,28,0.08)" strokeWidth={1} strokeDasharray="3 3" />
 
             {/* Grid + axis labels */}
             {[0, 0.5, 1].map((f) => {
@@ -375,11 +387,11 @@ export default function ELORatingWidget() {
               return (
                 <g key={f}>
                   <line x1={calP} y1={y} x2={calP + calPW} y2={y}
-                    stroke="rgba(255,255,255,0.05)" strokeWidth={0.5} />
+                    stroke="rgba(36,33,28,0.04)" strokeWidth={0.5} />
                   <text x={calP - 4} y={y + 3} textAnchor="end"
-                    fill="#a1a1aa" fontSize={7} fontFamily="monospace">{f.toFixed(1)}</text>
+                    fill="#746a58" fontSize={10} fontFamily="var(--font-mono), ui-monospace, monospace">{f.toFixed(1)}</text>
                   <text x={x} y={calP + calPH + 12} textAnchor="middle"
-                    fill="#a1a1aa" fontSize={7} fontFamily="monospace">{f.toFixed(1)}</text>
+                    fill="#746a58" fontSize={10} fontFamily="var(--font-mono), ui-monospace, monospace">{f.toFixed(1)}</text>
                 </g>
               );
             })}
@@ -387,72 +399,67 @@ export default function ELORatingWidget() {
             {/* Actual calibration curve */}
             <polyline
               points={CAL.map((p) => `${calP + p.ex * calPW},${calP + calPH - p.ac * calPH}`).join(" ")}
-              fill="none" stroke="#38bdf8" strokeWidth={1.5}
-              strokeLinecap="round" strokeLinejoin="round" opacity={0.8} />
+              fill="none" stroke="#6d5833" strokeWidth={1.5}
+              strokeLinecap="round" strokeLinejoin="round" />
 
             {/* Data point dots */}
             {CAL.map((p, i) => (
               <circle key={i} cx={calP + p.ex * calPW} cy={calP + calPH - p.ac * calPH}
-                r={2.5} fill="#38bdf8" opacity={0.7} />
+                r={2.5} fill="#6d5833" />
             ))}
 
             {/* Axis titles */}
             <text x={calP + calPW / 2} y={calH - 2} textAnchor="middle"
-              fill="#a1a1aa" fontSize={7} fontFamily="monospace">Expected</text>
-            <text x={6} y={calP + calPH / 2} textAnchor="middle"
-              fill="#a1a1aa" fontSize={7} fontFamily="monospace"
-              transform={`rotate(-90, 6, ${calP + calPH / 2})`}>Actual</text>
+              fill="#746a58" fontSize={10} fontFamily="var(--font-mono), ui-monospace, monospace">Expected</text>
+            <text x={calP} y={calP - 8} textAnchor="start"
+              fill="#746a58" fontSize={10} fontFamily="var(--font-mono), ui-monospace, monospace">Actual</text>
 
             {/* Axes */}
             <line x1={calP} y1={calP} x2={calP} y2={calP + calPH}
-              stroke="rgba(255,255,255,0.1)" strokeWidth={0.5} />
+              stroke="rgba(36,33,28,0.07)" strokeWidth={0.5} />
             <line x1={calP} y1={calP + calPH} x2={calP + calPW} y2={calP + calPH}
-              stroke="rgba(255,255,255,0.1)" strokeWidth={0.5} />
+              stroke="rgba(36,33,28,0.07)" strokeWidth={0.5} />
           </svg>
-          <div style={{ fontSize: "0.6rem", color: "#71717a", marginTop: 2, textAlign: "center" }}>
-            Blue curve vs. perfect diagonal
+          <div style={{ fontSize: "0.6875rem", color: "#746a58", marginTop: 6, textAlign: "center" }}>
+            Observed accuracy against the perfect diagonal
           </div>
         </div>
       </div>
 
       {/* EMA Formula block */}
       <div style={{
-        background: "rgba(0,0,0,0.4)", border: "1px solid rgba(255,255,255,0.08)",
-        borderRadius: 8, padding: "10px 14px", marginBottom: 12,
-        fontFamily: mono, fontSize: "0.78rem", color: "#a1a1aa",
+        background: "var(--surface-2)", border: "1px solid var(--line)",
+        borderRadius: 8, padding: "12px 16px", marginBottom: 12,
+        fontFamily: mono, fontSize: "0.8125rem", color: "#625a4b",
         lineHeight: 1.7, overflowX: "auto",
       }}>
-        <span style={{ color: "#71717a" }}>// EMA weight update</span><br />
-        <span style={{ color: "#38bdf8" }}>weight</span>
-        <span style={{ color: "#71717a" }}>_new</span>
-        {" = "}<span style={{ color: "#facc15" }}>{ALPHA}</span>
-        {" * "}<span style={{ color: "#4ade80" }}>win</span>
-        {" + (1 - "}<span style={{ color: "#facc15" }}>{ALPHA}</span>
-        {") * "}<span style={{ color: "#38bdf8" }}>weight</span>
-        <span style={{ color: "#71717a" }}>_old</span>
+        <span style={{ color: "#746a58" }}>// EMA weight update</span><br />
+        <span style={{ color: "#24211c" }}>weight</span>
+        <span style={{ color: "#746a58" }}>_new</span>
+        {" = "}<span style={{ color: "#6d5833" }}>{ALPHA}</span>
+        {" * "}<span style={{ color: "#33643f" }}>win</span>
+        {" + (1 - "}<span style={{ color: "#6d5833" }}>{ALPHA}</span>
+        {") * "}<span style={{ color: "#24211c" }}>weight</span>
+        <span style={{ color: "#746a58" }}>_old</span>
         <br /><br />
-        <span style={{ color: "#71717a" }}>// ELO update (K={K})</span><br />
-        <span style={{ color: "#38bdf8" }}>E</span>
-        {" = 1 / (1 + 10"}
-        <sup style={{ fontSize: "0.65rem" }}>
-          {"(R"}<sub>b</sub>{" - R"}<sub>a</sub>{") / 400"}
-        </sup>
-        {")"}<br />
-        <span style={{ color: "#38bdf8" }}>R&apos;</span>
-        {" = R + "}<span style={{ color: "#facc15" }}>{K}</span>
+        <span style={{ color: "#746a58" }}>// ELO update (K={K})</span><br />
+        <span style={{ color: "#24211c" }}>E</span>
+        {" = 1 / (1 + 10^((R_b - R_a) / 400))"}<br />
+        <span style={{ color: "#24211c" }}>R&apos;</span>
+        {" = R + "}<span style={{ color: "#6d5833" }}>{K}</span>
         {" * (S - E)"}
       </div>
 
       {/* Status bar */}
       <div style={{
         display: "flex", justifyContent: "space-between", alignItems: "center",
-        fontSize: "0.68rem", color: "#71717a", fontFamily: mono,
+        fontSize: "0.75rem", color: "#746a58", fontFamily: mono,
       }}>
         <span>Round {roundNum}/{MAX_ROUNDS} &middot; Alpha={ALPHA} &middot; K={K}</span>
         <span>
           {roundNum >= MAX_ROUNDS
-            ? <span style={{ color: "#4ade80" }}>Simulation complete</span>
-            : "Click Simulate Round to begin"}
+            ? <span style={{ color: "#33643f" }}>Simulation complete</span>
+            : "Run a round to begin"}
         </span>
       </div>
     </div>

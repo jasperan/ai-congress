@@ -1,294 +1,98 @@
-# AI Congress Design System
+# Design system — the chamber
 
-## Product Type
-- **Type**: AI collaboration platform
-- **Industry**: Artificial Intelligence / Machine Learning
-- **Audience**: Developers, researchers, power users
+The single source of truth is `frontend/src/styles/app.css` (tokens + component
+classes) and `frontend/tailwind.config.js` (ramps and radii). Nothing in a
+component defines a colour, a radius or a shadow of its own.
 
-## Style & Aesthetic
+## Direction
 
-### Primary Style
-**Clean Modern Professional**
-- Professional, trustworthy, tech-forward
-- Not overly playful or playful; balanced approach
-- Methodical, deliberative (fitting the "congress" theme)
+- **Product.** A local council of LLMs that debates a question and returns a
+  weighted verdict, for people who want to see how the ensemble decided.
+- **Character.** Deliberate, procedural, a little ceremonial.
+- **World.** A marble chamber with parchment records and brass fittings.
+- **Moments.** (1) The division tally: each model a seated row with its weight
+  and its vote. (2) The debate transcript as a bound record with numbered rounds.
+- **Signature.** A seated row: one small vertical bar per seat, filled when that
+  member has voted. It repeats in the header, the tally and the control room.
 
-### Secondary Styles
-- **Minimalist**: Clean surfaces, generous whitespace
-- **Rounded**: 0.5rem-0.75rem border radius for cards
-- **Consistent**: Unified spacing system (0.5rem, 1rem, 1.5rem, 2rem)
+## Colour
 
-## Color Palette
+One warm neutral ramp plus one brass accent. Status colours appear on state only.
 
-### Light Mode
-- **Primary**: `#0284c7` (blue-600) - Trust, technology
-- **Secondary**: `#8b5cf6` (violet-500) - AI, creativity
-- **Success**: `#10b981` (emerald-500) - Voting, agreement
-- **Warning**: `#f59e0b` (amber-500) - Confidence, caution
-- **Danger**: `#ef4444` (red-500) - Errors, conflicts
-- **Background**: `#f9fafb` (gray-50)
-- **Surface**: `#ffffff`
-- **Text Primary**: `#111827` (gray-900)
-- **Text Secondary**: `#6b7280` (gray-500)
-- **Border**: `#e5e7eb` (gray-200)
+| Role | Light | Dark | CSS var |
+| --- | --- | --- | --- |
+| Page | `#f7f4ec` | `#171511` | `--bg` |
+| Surface (panel) | `#fffdf8` | `#24211c` | `--surface` |
+| Surface 2 (inset) | `#f0ebdf` | `#2b271f` | `--surface-2` |
+| Surface 3 (track) | `#e7e0d1` | `#332e26` | `--surface-3` |
+| Ink | `#24211c` | `#f7f4ec` | `--ink` |
+| Ink 2 (secondary) | `#625a4b` | `#c9bfa9` | `--ink-2` |
+| Ink 3 (muted) | `#7d7361` | `#a89c83` | `--ink-3` |
+| Line | `#e0d8c7` | `#3a342b` | `--line` |
+| Line strong | `#c9bfa9` | `#4b4438` | `--line-strong` |
+| Brass | `#af925d` | `#c3a874` | `--brass` |
+| Brass text | `#6d5833` | `#d3bf95` | `--brass-deep` |
 
-### Dark Mode
-- **Primary**: `#38bdf8` (sky-400)
-- **Secondary**: `#a78bfa` (violet-400)
-- **Success**: `#34d399` (emerald-400)
-- **Warning**: `#fbbf24` (amber-400)
-- **Danger**: `#f87171` (red-400)
-- **Background**: `#0f172a` (slate-900)
-- **Surface**: `#1e293b` (slate-800)
-- **Text Primary**: `#f9fafb` (gray-50)
-- **Text Secondary**: `#94a3b8` (gray-400)
-- **Border**: `#334155` (slate-700)
+Semantic: `--ok`, `--warn`, `--alert` with matching `-bg` tints, exposed as
+`.state-ok`, `.state-warn`, `.state-alert`, `.state-brass`. Never used for
+chrome, never as a gradient.
 
-## Typography
+Utilities `.bg-page`, `.bg-surface`, `.bg-surface-2`, `.bg-surface-3`,
+`.bg-ink`, `.bg-brass`, `.text-ink`, `.text-ink-2`, `.text-ink-3`, `.text-brass`,
+`.border-line`, `.border-line-strong`, `.border-brass`, `.border-warn` read the
+variables, so a component states a role and dark mode arrives without a
+`dark:` variant. Do not add `dark:` colour classes.
 
-### Font Family
-**Inter** (preferred over system fonts)
-- Clean, modern, excellent readability
-- Available via Google Fonts: `font-family: 'Inter', system-ui, sans-serif;`
+## Type
 
-### Font Sizes
-- **Display**: 1.5rem (24px) - Hero titles
-- **H1**: 1.25rem (20px) - Main section headers
-- **H2**: 1rem (16px) - Subsection headers
-- **Body**: 0.875rem (14px) - Default text
-- **Small**: 0.75rem (12px) - Metadata, labels
+| Role | Family | Size | Class |
+| --- | --- | --- | --- |
+| Wordmark, verdict headline | Cinzel 500 | 18–52px | `.display` |
+| Section title | Geist 500 | 14px | — |
+| Body | Geist 400 | 15px / 1.6 | — |
+| Small body | Geist 400 | 13–14px | — |
+| Label | Geist 500 | 12px | `.label` |
+| Meta, captions | Geist Mono 400 | 12px | `.meta` |
+| Eyebrow | Geist Mono 400 | 11px | `.eyebrow` |
+| Figures | Geist Mono | as needed | `.figure` |
 
-### Line Heights
-- **Body**: 1.5-1.75
-- **Display**: 1.2
-- **Small**: 1.4
+Cinzel is for the wordmark and the verdict headline only — never labels or
+buttons. No uppercase, no letter-spacing above `0.02em`; display text may go to
+`-0.01em`. Never weight 700.
 
-### Letter Spacing
-- **Body**: -0.02em (subtly tightened)
-- **Display**: -0.03em (tightened for impact)
+## Spacing and layout
 
-## Spacing System
+4px grid. Page gutters 24 / 32 (`.sheet`, max 1280). Panel padding 16–20. Row
+gap 12, section gap 16–24. Control height 32 (icon) or 36 (button).
 
-### Scale (Rem)
-- **0.5rem**: 8px - Small gaps, tight spacing
-- **1rem**: 16px - Base spacing unit
-- **1.5rem**: 24px - Comfortable spacing between sections
-- **2rem**: 32px - Section spacing, large gaps
-- **3rem**: 48px - Large section spacing
+## Radius
 
-### Examples
-- **Card padding**: 1rem-1.5rem
-- **Gap between items**: 0.5rem-1rem
-- **Margin between sections**: 1.5rem-2rem
-- **Container padding**: 1rem-1.5rem
+Controls 8, panels 12, drawers 0 (edge-anchored), nowhere a pill except the
+toggle track. Nested radius = outer − padding.
 
-## Border Radius
+## Depth and motion
 
-- **Small**: 0.375rem (6px) - Tags, badges, small elements
-- **Medium**: 0.5rem (8px) - Buttons, inputs, small cards
-- **Large**: 0.75rem (12px) - Cards, panels, dialogs
-- **Full**: 9999px (pill shape) - Pills, close buttons
+A hairline (`--line`) plus one surface step. No drop shadows beyond
+`.panel`'s border, no glows, no blur.
 
-## Shadows
+One recording: `.animate-fade-in` — 180ms, `cubic-bezier(0.22, 1, 0.36, 1)`,
+6px rise. Colour transitions run 150ms. No looping animation except the spinner
+while work is in flight.
 
-- **Small**: `0 1px 2px 0 rgba(0, 0, 0, 0.05)`
-- **Medium**: `0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1)`
-- **Large**: `0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)`
-- **Floating**: `0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)`
+## Icons
 
-## Component Tokens
+`src/components/ui/Icon.svelte`, Lucide geometry, 16px, stroke 1.5, colour of
+`--ink-3` or the label it sits beside, 8px gap. No emoji anywhere in the
+interface, in copy or in headings.
 
-### Buttons
-- **Primary**: Primary color, white text, medium radius
-- **Secondary**: Surface color, primary color border/text
-- **Disabled**: Opacity 0.5, no cursor pointer
+## Components
 
-### Inputs
-- **Border**: Border color, 2px width
-- **Focus**: Primary color ring, 2px, outline: none
-- **Placeholder**: Text secondary color, 0.75rem
-- **Padding**: 0.625rem-0.875rem (10px-14px)
+`.panel` + `.panel-head`, `.record` (numbered list), `.tally-row` +
+`.tally-track` + `.tally-fill.leading`, `.seated-row` + `.seat.filled`,
+`.btn-primary` (ink) / `.btn-secondary` / `.btn-ghost` / `.btn-icon`,
+`.input-field`, `.select-field`, `.toggle-switch`, `.state*`, `.tabs` + `.tab`,
+`.msg-user`, `.msg-answer`, `.msg-other`, `.drawer` + `.drawer-backdrop`,
+`.masthead` + `.seats`, `.skeleton`, `.scroll`.
 
-### Cards
-- **Background**: Surface color
-- **Border**: Border color, 1px solid
-- **Shadow**: Medium shadow
-- **Radius**: Large radius
-- **Padding**: 1rem-1.5rem
-
-### Badges
-- **Small**: 0.5rem padding
-- **Border Radius**: Small or full radius
-- **Background**: Light tint of color, text darker
-
-## Accessibility (CRITICAL)
-
-### Color Contrast
-- **Normal text**: Minimum 4.5:1
-- **Large text**: Minimum 3:1
-- **UI elements**: Minimum 3:1
-- **Disabled text**: At least 3:1 against background
-
-### Focus States
-- **Visible ring**: 2px solid primary color
-- **Ring offset**: 2px
-- **Outline**: none
-- **Visible on all interactive elements**: buttons, inputs, links
-
-### ARIA Labels
-- **Icon-only buttons**: aria-label required
-- **Links**: aria-label if text not descriptive
-- **Form labels**: for attribute, associated with input
-- **Custom controls**: aria-label or descriptive text
-
-### Touch Targets
-- **Minimum size**: 44x44px touch targets
-- **Spacing**: Minimum 0.25rem between touch targets
-- **Large touch targets**: Prefer 48x48px+ for important actions
-
-### Keyboard Navigation
-- **Tab order**: Matches visual order
-- **Skip links**: Visible skip to content
-- **Escape key**: Closes dialogs/modals
-- **Enter/Space**: Activates buttons/links
-
-## Performance (HIGH)
-
-### Image Optimization
-- **Format**: WebP when supported
-- **Lazy loading**: Add loading="lazy" to below-fold images
-- **Responsive**: srcset for multiple sizes
-- **Alt text**: Descriptive alt text for all images
-
-### Reduce Motion
-- **Check**: prefers-reduced-motion media query
-- **Animations**: Respect reduced motion preference
-- **Duration**: Use 150-300ms for micro-interactions
-- **Transform/opacity**: Use these for animations (better performance)
-
-### Code Splitting
-- **Dynamic imports**: For heavy components
-- **Route-based splitting**: For Next.js (if applicable)
-- **Code splitting**: Separate feature modules
-
-### Layout Performance
-- **Content-visibility**: For long lists
-- **Will-change**: Only for animated elements
-- **Transform**: Use for animations (GPU accelerated)
-- **Avoid**: Layout thrashing, forced reflows
-
-## Animation Guidelines
-
-### Micro-interactions
-- **Duration**: 150-300ms
-- **Easing**: ease-out for entrance, ease-in-out for feedback
-- **Transform/opacity**: Use these properties (GPU accelerated)
-- **Avoid**: width/height animations (causes reflow)
-
-### Loading States
-- **Skeleton screens**: Before content loads
-- **Spinners**: For short operations (<2s)
-- **Progress bars**: For longer operations (>2s)
-
-### Scroll Animations
-- **Transform**: TranslateY for content revealing
-- **Opacity**: Fade in for smooth appearance
-- **Delay**: Staggered delays for list items
-- **Threshold**: Use IntersectionObserver for scroll triggers
-
-## Responsive Design (HIGH)
-
-### Breakpoints
-- **Mobile**: < 640px
-- **Tablet**: 640px - 1024px
-- **Desktop**: > 1024px
-
-### Mobile Optimizations
-- **Touch targets**: 44x44px minimum
-- **Touch-friendly spacing**: 0.5rem minimum between interactive elements
-- **Readable font size**: Minimum 16px body text
-- **Horizontal scroll**: Avoid unless necessary
-- **Fixed elements**: Account for height in layout calculations
-
-### Tablet Optimizations
-- **Grid layouts**: 2-column fallback
-- **Flexible components**: Swipe gestures where appropriate
-- **Optimized spacing**: Adjust margins/padding
-
-### Desktop Optimizations
-- **Wide layouts**: 2-column or 3-column layouts
-- **Hover states**: Improve usability
-- **Performance**: Use virtualization for long lists
-
-## Web Interface Guidelines
-
-### Semantic HTML
-- **Headings**: H1 → H2 hierarchy
-- **Forms**: Label elements, proper input types
-- **Navigation**: nav, main, article, section tags
-- **Landmarks**: Use aria landmarks for screen readers
-
-### Meta Tags
-- **Viewport**: width=device-width, initial-scale=1
-- **Description**: SEO meta description
-- **Theme-color**: For mobile browsers
-
-### Security
-- **HTTPS**: Required for all pages
-- **CSP**: Content Security Policy
-- **XSS**: Sanitize all user content
-
-### SEO
-- **Title**: Descriptive, <60 characters
-- **Meta description**: <160 characters
-- **Semantic tags**: H1-H6 hierarchy
-
-## Anti-Patterns to Avoid
-
-### Visual Issues
-- ❌ Overuse of emojis as icons
-- ❌ Inconsistent border radius
-- ❌ Poor contrast ratios
-- ❌ Generic system fonts
-- ❌ Unnecessary animations
-- ❌ Poor spacing consistency
-- ❌ Confusing hover states
-- ❌ Hidden interactive elements
-
-### Accessibility Issues
-- ❌ Color-only indicators
-- ❌ No focus states
-- ❌ No ARIA labels on icon buttons
-- ❌ Non-semantic HTML
-- ❌ Keyboard navigation issues
-- ❌ Missing alt text
-
-### Performance Issues
-- ❌ Large bundle sizes
-- ❌ No code splitting
-- ❌ Blocking render
-- ❌ Unoptimized images
-- ❌ No lazy loading
-
-## Implementation Notes
-
-### Tailwind Configuration
-- Use semantic color names (primary, surface, text-secondary)
-- Extend theme with custom spacing and border radius
-- Configure dark mode via class strategy
-
-### Component Design
-- Use CSS variables for dynamic values
-- Keep components small and focused
-- Use composition over inheritance
-- Maintain consistent API across components
-
-### Theme Implementation
-- Use CSS custom properties (variables)
-- Dark mode via .dark class on html/body
-- Automatic detection of system preference
-- Manual toggle with localStorage persistence
-
----
-
-_This is the master design system. Page-specific overrides can be added in `design-system/pages/` directory._
+Brass is reserved for the tally, the leading member and the product mark. A
+second accent is not allowed; if a surface needs emphasis, use ink or a border.
