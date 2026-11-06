@@ -7,7 +7,7 @@ live in api/state.py.
 """
 import logging
 import os
-from typing import List
+from typing import List, Optional
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -256,6 +256,21 @@ async def _ws_throttled(websocket: WebSocket) -> bool:
     return False
 
 
+# Work-size ceilings for client-chosen WebSocket parameters: each tick and each
+# listed model costs real inference, so one message must have a bounded cost.
+MAX_WS_SIM_TICKS = 500
+MAX_WS_MODELS = 20
+
+
+def _ws_models_error(models) -> Optional[str]:
+    """Reason a client-supplied model list is refused, or None when acceptable."""
+    if not isinstance(models, list) or not all(isinstance(m, str) for m in models):
+        return "models must be a list of model names"
+    if len(models) > MAX_WS_MODELS:
+        return f"At most {MAX_WS_MODELS} models per request"
+    return None
+
+
 # ── WebSockets ──────────────────────────────────────────────────────────
 
 @app.websocket("/ws/simulation")
@@ -271,7 +286,7 @@ async def websocket_simulation(websocket: WebSocket):
             return
         topic = data.get("topic", "Should AI systems be regulated by federal law?")
         num_agents = min(data.get("num_agents", 10), 10)
-        num_ticks = data.get("num_ticks", 100)
+        num_ticks = max(1, min(int(data.get("num_ticks", 100)), MAX_WS_SIM_TICKS))
         model = data.get("model", "qwen3.5:9b")
 
         # Import and run simulation
@@ -312,6 +327,10 @@ async def websocket_chat(websocket: WebSocket):
 
             prompt = data.get('prompt')
             models = data.get('models') or default_models()
+            models_error = _ws_models_error(models)
+            if models_error:
+                await websocket.send_json({'type': 'error', 'message': models_error})
+                continue
             mode = data.get('mode', 'multi_model')
             stream = data.get('stream', False)
             temperatures = data.get('temperatures', None)
@@ -520,6 +539,10 @@ async def websocket_chat_enhanced(websocket: WebSocket):
             return
         prompt = data.get('prompt', '')
         models = data.get('models') or default_models()
+        models_error = _ws_models_error(models)
+        if models_error:
+            await websocket.send_json({'type': 'error', 'message': models_error})
+            return
         inference_backend = data.get('inference_backend', 'ollama')
 
         orch = get_enhanced_orchestrator()
