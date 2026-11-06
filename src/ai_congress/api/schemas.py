@@ -2,7 +2,7 @@
 API request/response schemas (pydantic models).
 """
 from typing import Any, List, Optional, Dict
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..utils.config_loader import load_config
 
@@ -89,9 +89,10 @@ class BrowseRequest(BaseModel):
 class ImageGenRequest(BaseModel):
     prompt: str
     negative_prompt: Optional[str] = None
-    steps: Optional[int] = None
-    width: Optional[int] = None
-    height: Optional[int] = None
+    # Bounded: pixel count and step count set the GPU/VRAM cost of one request.
+    steps: Optional[int] = Field(default=None, ge=1, le=150)
+    width: Optional[int] = Field(default=None, ge=64, le=2048)
+    height: Optional[int] = Field(default=None, ge=64, le=2048)
     seed: Optional[int] = None
 
 

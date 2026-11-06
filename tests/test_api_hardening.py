@@ -341,3 +341,22 @@ def test_transcribe_rejects_oversized_upload_without_buffering_it(client, monkey
     # Declared length far over the cap: refused by the middleware before the handler runs.
     huge = client.post("/api/audio/transcribe", files={"file": ("a.wav", b"x" * (200 * 1024), "audio/wav")})
     assert huge.status_code == 413 and seen == [1024]
+
+
+def test_image_generation_rejects_unbounded_size_and_steps(client, monkeypatch):
+    from ai_congress.api.routes import images as image_routes
+
+    calls = []
+
+    class _Gen:
+        async def generate_image(self, **kw):
+            calls.append(kw)
+            return {"success": True}
+
+    monkeypatch.setattr(image_routes, "image_generator", _Gen())
+    for bad in ({"width": 100_000}, {"height": 8192}, {"steps": 100_000}, {"width": 0}, {"steps": -1}):
+        resp = client.post("/api/images/generate", json={"prompt": "p", **bad})
+        assert resp.status_code == 422, bad
+    assert calls == []
+    ok = client.post("/api/images/generate", json={"prompt": "p", "width": 1024, "height": 1024, "steps": 50})
+    assert ok.status_code == 200 and len(calls) == 1
