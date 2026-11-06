@@ -25,6 +25,7 @@ from .state import (
     event_logger,
     model_registry,
     oracle_pool,
+    security_ctx,
     swarm,
     default_models,
 )
@@ -237,6 +238,24 @@ async def health_check():
     return {"status": "healthy"}
 
 
+async def _ws_throttled(websocket: WebSocket) -> bool:
+    """Charge one inference-starting WebSocket message to the HTTP rate budget.
+
+    The ``http`` middleware never runs for websocket scopes, so each handler
+    calls this before it starts model work. Same limiter and client-identity
+    rules as ``/api/chat`` (loopback exempt). On refusal the client is told why
+    and the socket is closed.
+    """
+    from .security import check_rate_limit
+    try:
+        check_rate_limit(security_ctx.high_rate_limiter, websocket)
+    except HTTPException as exc:
+        await websocket.send_json({"type": "error", "message": exc.detail})
+        await websocket.close(code=1008)
+        return True
+    return False
+
+
 # ── WebSockets ──────────────────────────────────────────────────────────
 
 @app.websocket("/ws/simulation")
@@ -248,6 +267,8 @@ async def websocket_simulation(websocket: WebSocket):
     try:
         # Receive simulation config
         data = await websocket.receive_json()
+        if await _ws_throttled(websocket):
+            return
         topic = data.get("topic", "Should AI systems be regulated by federal law?")
         num_agents = min(data.get("num_agents", 10), 10)
         num_ticks = data.get("num_ticks", 100)
@@ -286,6 +307,8 @@ async def websocket_chat(websocket: WebSocket):
         while True:
             # Receive message
             data = await websocket.receive_json()
+            if await _ws_throttled(websocket):
+                return
 
             prompt = data.get('prompt')
             models = data.get('models') or default_models()
@@ -493,6 +516,8 @@ async def websocket_chat_enhanced(websocket: WebSocket):
 
     try:
         data = await websocket.receive_json()
+        if await _ws_throttled(websocket):
+            return
         prompt = data.get('prompt', '')
         models = data.get('models') or default_models()
         inference_backend = data.get('inference_backend', 'ollama')
