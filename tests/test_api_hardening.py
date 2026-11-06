@@ -242,3 +242,42 @@ def test_ws_loopback_client_stays_exempt(monkeypatch):
             ws.send_json({"prompt": "p", "models": ["m"], "mode": "multi_model"})
             assert _ws_drain(ws)[0][-1] == "end"
     assert len(calls) == 3
+
+
+def test_ws_simulation_clamps_tick_count(monkeypatch):
+    import ai_congress.core.simulation as sim_mod
+    from ai_congress.api.main import MAX_WS_SIM_TICKS, app
+
+    seen = []
+
+    class _Sim:
+        def __init__(self, **kw):
+            seen.append(kw)
+
+        async def run(self):
+            yield {"type": "simulation_end"}
+
+    monkeypatch.setattr(sim_mod, "CongressSimulation", _Sim)
+    client = TestClient(app, client=("127.0.0.1", 5000))
+    for requested, expected in ((1_000_000_000, MAX_WS_SIM_TICKS), (-5, 1), (30, 30)):
+        with client.websocket_connect("/ws/simulation") as ws:
+            ws.send_json({"topic": "t", "num_agents": 999, "num_ticks": requested})
+            assert ws.receive_json()["type"] == "simulation_end"
+        assert seen[-1]["num_ticks"] == expected
+        assert seen[-1]["num_agents"] == 10
+
+
+def test_ws_chat_rejects_oversized_or_malformed_model_list(monkeypatch):
+    from ai_congress.api.main import MAX_WS_MODELS, app
+
+    calls = _stub_ws_swarm(monkeypatch)
+    client = TestClient(app, client=("127.0.0.1", 5000))
+    with client.websocket_connect("/ws/chat") as ws:
+        for bad in ([f"m{i}" for i in range(MAX_WS_MODELS + 1)], "not-a-list", [1, 2]):
+            ws.send_json({"prompt": "p", "models": bad, "mode": "multi_model"})
+            types, _ = _ws_drain(ws)
+            assert types == ["error"]
+        # The socket survives a refusal and still serves a well-formed request.
+        ws.send_json({"prompt": "p", "models": ["m"] * MAX_WS_MODELS, "mode": "multi_model"})
+        assert _ws_drain(ws)[0][-1] == "end"
+    assert calls == [["m"] * MAX_WS_MODELS]
