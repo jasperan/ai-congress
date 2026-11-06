@@ -204,7 +204,9 @@ class DocumentExtractionConfig(BaseModel):
 
 class DataLakeConfig(BaseModel):
     user: str = "AI_CONGRESS"
-    password: str = "AiCongress2026"
+    # No built-in credential: leave empty so OraclePoolManager falls back to the
+    # ORACLE_PASSWORD environment variable (or set it in config.yaml).
+    password: str = ""
     host: str = "localhost"
     port: int = 1521
     service: str = "FREEPDB1"

@@ -205,3 +205,13 @@ class TestSchema:
     def test_indexes_reference_congress_tables(self):
         for idx in INDEX_STATEMENTS:
             assert "CONGRESS_" in idx
+
+
+def test_datalake_config_ships_no_credential_and_env_password_applies():
+    from ai_congress.utils.config_loader import DataLakeConfig
+
+    cfg = DataLakeConfig()
+    assert cfg.password == ""
+    with patch.dict("os.environ", {"ORACLE_PASSWORD": "from-env"}):
+        pm = OraclePoolManager(user=cfg.user, password=cfg.password)
+    assert pm.password == "from-env"
