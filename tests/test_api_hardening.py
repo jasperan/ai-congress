@@ -125,3 +125,36 @@ def test_request_log_redacts_query_credentials(client, caplog):
         client.get("/api/personality-lists?api_key=qk-777&token=tk-888&page=2")
     assert "qk-777" not in caplog.text and "tk-888" not in caplog.text
     assert "page" in caplog.text
+
+
+def test_model_pull_requires_api_key_when_enabled(monkeypatch):
+    # The shared-key dependency is bound when the route module is imported, so
+    # re-import it with the enforcing variant to prove the pull route carries it.
+    import importlib
+
+    from fastapi import FastAPI
+
+    from ai_congress.api import state
+    from ai_congress.api.routes import models as models_routes
+    from ai_congress.api.security import create_require_api_key
+
+    pulled = []
+
+    async def _pull(name):
+        pulled.append(name)
+        return True
+
+    try:
+        monkeypatch.setattr(state.security_ctx, "require_api_key", create_require_api_key(True, "k-123"))
+        importlib.reload(models_routes)
+        monkeypatch.setattr(models_routes.model_registry, "pull_model", _pull)
+        app = FastAPI()
+        app.include_router(models_routes.router)
+        c = TestClient(app)
+        assert c.post("/api/models/pull/m").status_code == 401
+        assert pulled == []
+        assert c.post("/api/models/pull/m", headers={"X-API-Key": "k-123"}).status_code == 200
+        assert pulled == ["m"]
+    finally:
+        monkeypatch.undo()
+        importlib.reload(models_routes)

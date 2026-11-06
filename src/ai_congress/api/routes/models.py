@@ -3,10 +3,10 @@ import logging
 import time
 from typing import List
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from ..schemas import ModelInfo
-from ..state import config, model_registry, pi_models, swarm
+from ..state import config, model_registry, pi_models, security_ctx, swarm
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +57,7 @@ async def list_models():
     return result
 
 
-@router.post("/models/pull/{model_name}")
+@router.post("/models/pull/{model_name}", dependencies=[Depends(security_ctx.require_api_key)])
 async def pull_model(model_name: str):
     """Pull a new model from Ollama"""
     success = await model_registry.pull_model(model_name)
