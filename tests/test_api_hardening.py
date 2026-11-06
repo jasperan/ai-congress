@@ -281,3 +281,34 @@ def test_ws_chat_rejects_oversized_or_malformed_model_list(monkeypatch):
         ws.send_json({"prompt": "p", "models": ["m"] * MAX_WS_MODELS, "mode": "multi_model"})
         assert _ws_drain(ws)[0][-1] == "end"
     assert calls == [["m"] * MAX_WS_MODELS]
+
+
+def test_transcribe_removes_temp_upload_on_every_exit_path(client, monkeypatch):
+    import os
+
+    from ai_congress.api.routes import voice as voice_routes
+
+    paths = []
+
+    class _Boom:
+        def __init__(self, exc):
+            self.exc = exc
+
+        def transcribe_file(self, path):
+            paths.append(path)
+            raise self.exc
+
+    class _Ok:
+        def transcribe_file(self, path):
+            paths.append(path)
+            return {"text": "t", "language": "en", "segments": []}
+
+    for transcriber, status in (
+        (_Boom(RuntimeError("no whisper")), 501),
+        (_Boom(ValueError("bad audio")), 500),
+        (_Ok(), 200),
+    ):
+        monkeypatch.setattr(voice_routes, "voice_transcriber", transcriber)
+        resp = client.post("/api/audio/transcribe", files={"file": ("a.wav", b"x" * 64, "audio/wav")})
+        assert resp.status_code == status
+        assert not os.path.exists(paths[-1])
