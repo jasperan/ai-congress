@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Security audit fixes (2026-11-06)
+- `POST /api/models/pull/{model_name}` now requires the shared `X-API-Key` when `AICONGRESS_API_KEY` is set.
+- `/ws/chat`, `/ws/chat/enhanced` and `/ws/simulation` charge each inference-starting message to the same rate limiter as `/api/chat` (loopback stays exempt); the connection is closed with 1008 when the budget is spent.
+- WebSocket work parameters are bounded: `num_ticks` is clamped to 1..500, `models` must be a list of at most 20 names.
+- `POST /api/audio/transcribe` caps uploads at 25 MiB (413), streams them to disk in chunks, and always removes the temporary file.
+- `POST /api/images/generate` validates `steps` (1..150) and `width`/`height` (64..2048).
+- `DataLakeConfig.password` no longer ships a built-in credential; `ORACLE_PASSWORD` now takes effect. **Owner: rotate the datalake account password if the old default was ever used; it remains in git history.**
+
 ### Phase 7 — Strategic
 - **3.1.9 MemGPT-style memory**: `AgentMemory` now persists short/long-term memory to `data/agent_memory.json` (atomic writes, restore-on-init) and pages long-term semantic recall through the Oracle precedent store when available — the optimizer recalls prior rulings for paraphrased queries it would previously have missed. Recall is awaited in the wave pipeline; degrades fully to in-context working memory without a file or Oracle.
 - **3.2.7 bargaining consensus**: new `core/negotiation/` — mediator-guided ECON-style negotiation. Members post POSITION+INSISTENCE each round; a deterministic mediator blends proposals by a utility heuristic built from mission priority weights; insistence decays until convergence (≥0.75) or the round cap (≤5). Opt-in per request: `run_cli.py bargain` or `POST /api/bargaining` (works with ollama / pi / openai backends).
