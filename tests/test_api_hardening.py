@@ -158,3 +158,87 @@ def test_model_pull_requires_api_key_when_enabled(monkeypatch):
     finally:
         monkeypatch.undo()
         importlib.reload(models_routes)
+
+
+def _stub_ws_swarm(monkeypatch):
+    from ai_congress.api import main as api_main
+
+    calls = []
+
+    async def _swarm(models=None, prompt=None, **kw):
+        calls.append(list(models))
+        return {"final_answer": "ok", "confidence": 1.0, "responses": []}
+
+    async def _noop(*a, **k):
+        return None
+
+    monkeypatch.setattr(api_main.swarm, "multi_model_swarm", _swarm)
+    monkeypatch.setattr(api_main.event_logger, "log", lambda *a, **k: None)
+    monkeypatch.setattr(api_main.event_logger, "log_session", _noop)
+    return calls
+
+
+def _ws_drain(ws):
+    types = []
+    while True:
+        msg = ws.receive_json()
+        types.append(msg["type"])
+        if msg["type"] in ("end", "error"):
+            return types, msg
+
+
+def test_ws_chat_is_rate_limited_like_http(monkeypatch):
+    from ai_congress.api.main import app
+    from ai_congress.api.state import security_ctx
+
+    monkeypatch.setattr(security_ctx, "high_rate_limiter", RateLimiter(limit=2, window_s=60))
+    calls = _stub_ws_swarm(monkeypatch)
+    remote = TestClient(app, client=("203.0.113.9", 5000))
+    with remote.websocket_connect("/ws/chat") as ws:
+        for _ in range(2):
+            ws.send_json({"prompt": "p", "models": ["m"], "mode": "multi_model"})
+            assert _ws_drain(ws)[0][-1] == "end"
+        ws.send_json({"prompt": "p", "models": ["m"], "mode": "multi_model"})
+        types, msg = _ws_drain(ws)
+    assert types == ["error"] and "Rate limit" in msg["message"]
+    assert len(calls) == 2
+
+
+def test_ws_simulation_is_rate_limited_like_http(monkeypatch):
+    import ai_congress.core.simulation as sim_mod
+    from ai_congress.api.main import app
+    from ai_congress.api.state import security_ctx
+
+    ran = []
+
+    class _Sim:
+        def __init__(self, **kw):
+            ran.append(kw)
+
+        async def run(self):
+            yield {"type": "simulation_end"}
+
+    monkeypatch.setattr(sim_mod, "CongressSimulation", _Sim)
+    monkeypatch.setattr(security_ctx, "high_rate_limiter", RateLimiter(limit=1, window_s=60))
+    remote = TestClient(app, client=("203.0.113.9", 5000))
+    with remote.websocket_connect("/ws/simulation") as ws:
+        ws.send_json({"topic": "t"})
+        assert ws.receive_json()["type"] == "simulation_end"
+    with remote.websocket_connect("/ws/simulation") as ws:
+        ws.send_json({"topic": "t"})
+        assert ws.receive_json()["type"] == "error"
+    assert len(ran) == 1
+
+
+def test_ws_loopback_client_stays_exempt(monkeypatch):
+    from ai_congress.api.main import app
+    from ai_congress.api.state import security_ctx
+
+    monkeypatch.setattr(security_ctx, "high_rate_limiter", RateLimiter(limit=1, window_s=60))
+    calls = _stub_ws_swarm(monkeypatch)
+    local = TestClient(app, client=("127.0.0.1", 5000))
+    with local.websocket_connect("/ws/chat") as ws:
+        for _ in range(3):
+            ws.send_json({"prompt": "p", "models": ["m"], "mode": "multi_model"})
+            assert _ws_drain(ws)[0][-1] == "end"
+    assert len(calls) == 3
