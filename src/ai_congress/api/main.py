@@ -73,6 +73,9 @@ def _redact_headers(headers) -> dict:
     }
 
 
+# Multipart framing (boundaries, part headers) on top of the audio payload cap.
+_MULTIPART_SLACK_BYTES = 64 * 1024
+
 # Request logging middleware
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
@@ -100,6 +103,14 @@ async def log_requests(request: Request, call_next):
                 content={"detail": exc.detail},
                 headers=exc.headers,
             )
+
+    # Refuse an oversized audio upload from its declared length, before the
+    # multipart parser spools the body to disk (the handler also caps while
+    # streaming, which covers bodies sent without a Content-Length).
+    if path == "/api/audio/transcribe":
+        declared = request.headers.get("content-length", "")
+        if declared.isdigit() and int(declared) > voice_routes.MAX_AUDIO_BYTES + _MULTIPART_SLACK_BYTES:
+            return JSONResponse(status_code=413, content={"detail": "Audio file too large"})
 
     # Log request
     logger.info(f"→ {request.method} {request.url.path}")

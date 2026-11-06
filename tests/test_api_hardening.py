@@ -312,3 +312,32 @@ def test_transcribe_removes_temp_upload_on_every_exit_path(client, monkeypatch):
         resp = client.post("/api/audio/transcribe", files={"file": ("a.wav", b"x" * 64, "audio/wav")})
         assert resp.status_code == status
         assert not os.path.exists(paths[-1])
+
+
+def test_transcribe_rejects_oversized_upload_without_buffering_it(client, monkeypatch):
+    import os
+
+    from ai_congress.api.routes import voice as voice_routes
+
+    seen = []
+
+    class _T:
+        def transcribe_file(self, path):
+            seen.append(os.path.getsize(path))
+            return {"text": "t", "language": "en", "segments": []}
+
+    monkeypatch.setattr(voice_routes, "voice_transcriber", _T())
+    monkeypatch.setattr(voice_routes, "MAX_AUDIO_BYTES", 1024)
+    monkeypatch.setattr(voice_routes, "_CHUNK_BYTES", 256)
+
+    # Within the cap: accepted and transcribed in full.
+    ok = client.post("/api/audio/transcribe", files={"file": ("a.wav", b"x" * 1024, "audio/wav")})
+    assert ok.status_code == 200 and seen == [1024]
+
+    # Over the cap but inside the multipart slack: the streaming check refuses it.
+    over = client.post("/api/audio/transcribe", files={"file": ("a.wav", b"x" * 1025, "audio/wav")})
+    assert over.status_code == 413 and seen == [1024]
+
+    # Declared length far over the cap: refused by the middleware before the handler runs.
+    huge = client.post("/api/audio/transcribe", files={"file": ("a.wav", b"x" * (200 * 1024), "audio/wav")})
+    assert huge.status_code == 413 and seen == [1024]

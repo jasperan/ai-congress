@@ -13,6 +13,11 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["voice"])
 
+# Same ceiling as document uploads; the body is streamed to disk in chunks so
+# an oversized upload is refused without ever being held in memory.
+MAX_AUDIO_BYTES = 25 * 1024 * 1024
+_CHUNK_BYTES = 1024 * 1024
+
 
 @router.post("/audio/transcribe")
 async def transcribe_audio(file: UploadFile = File(...)):
@@ -29,11 +34,18 @@ async def transcribe_audio(file: UploadFile = File(...)):
                 language=config.voice.language
             )
 
-        # Save uploaded file temporarily
-        with tempfile.NamedTemporaryFile(delete=False, suffix=Path(file.filename).suffix) as tmp:
+        # Save uploaded file temporarily, enforcing the size cap while streaming
+        total = 0
+        with tempfile.NamedTemporaryFile(delete=False, suffix=Path(file.filename or "").suffix) as tmp:
             tmp_path = tmp.name
-            content = await file.read()
-            tmp.write(content)
+            while chunk := await file.read(_CHUNK_BYTES):
+                total += len(chunk)
+                if total > MAX_AUDIO_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"Audio file too large (max {MAX_AUDIO_BYTES} bytes)",
+                    )
+                tmp.write(chunk)
 
         # Transcribe
         result = voice_transcriber.transcribe_file(tmp_path)
@@ -46,6 +58,8 @@ async def transcribe_audio(file: UploadFile = File(...)):
             "segments": result['segments']
         }
 
+    except HTTPException:
+        raise
     except RuntimeError as e:
         # faster-whisper not installed — feature unavailable, not a server bug
         logger.warning(f"Transcription unavailable: {e}")
