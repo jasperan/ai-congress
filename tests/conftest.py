@@ -1,14 +1,29 @@
 """
 Auto-classify tests: anything not explicitly marked ``integration`` is
 considered a ``unit`` test. The suite degrades gracefully without Oracle
-or Ollama, so unmarked tests are safe to run in hermetic CI.
+or Ollama, so unmarked tests are safe to run in hermetic CI; an autouse
+guard fails an unmarked test that reaches the Oracle or Ollama port.
 
 Also hosts the hermetic mock-Ollama client (4.6.3): a fake async client
 that returns canned responses for success / timeout / error shapes so
 integration-adjacent code can be exercised without Ollama running.
 """
 import asyncio
+import socket
+
 import pytest
+
+# Default ports of the live services the suite must not reach from unmarked tests.
+LIVE_SERVICE_PORTS = {1521: "Oracle", 11434: "Ollama"}
+
+# Tests that still try the default Ollama port and tolerate it being down. Mock their client or
+# mark them @pytest.mark.integration, then drop them from this set; never add to it.
+LEGACY_LIVE_CONNECTIONS = {
+    "tests/test_battle_hardening.py::TestAPIInputValidation::test_chat_empty_prompt",
+    "tests/test_battle_hardening.py::TestAPIInputValidation::test_chat_extremely_long_prompt",
+    "tests/test_battle_hardening.py::TestAPIInputValidation::test_get_models",
+    "tests/test_phase4_deliberation.py::TestDeliberationAPI::test_deliberation_unknown_triad",
+}
 
 
 class MockOllamaClient:
@@ -76,6 +91,35 @@ class MockOllamaClient:
 def mock_ollama_client():
     """Hermetic async Ollama client for unit tests (4.6.3)."""
     return MockOllamaClient()
+
+
+@pytest.fixture(autouse=True)
+def _unmarked_tests_stay_off_live_services(request, monkeypatch):
+    """Unmarked tests are hermetic: reaching the Oracle or Ollama port fails the test.
+
+    The connection is refused as if the service were down, and the test errors at teardown, so a
+    client that swallows the failure cannot hide it. Tests that need the live service must be
+    marked ``@pytest.mark.integration``.
+    """
+    if "integration" in request.keywords or request.node.nodeid in LEGACY_LIVE_CONNECTIONS:
+        yield
+        return
+    attempts = []
+    real_connect = socket.socket.connect
+
+    def guarded_connect(self, address):
+        port = address[1] if isinstance(address, tuple) and len(address) > 1 else None
+        if port in LIVE_SERVICE_PORTS:
+            attempts.append(f"{LIVE_SERVICE_PORTS[port]} at {address[0]}:{port}")
+            raise ConnectionRefusedError(f"unmarked test refused a connection to {attempts[-1]}")
+        return real_connect(self, address)
+
+    monkeypatch.setattr(socket.socket, "connect", guarded_connect)
+    yield
+    assert not attempts, (
+        "unmarked test reached a live service (" + "; ".join(attempts) + "); "
+        "mock the client or mark the test @pytest.mark.integration"
+    )
 
 
 def pytest_collection_modifyitems(config, items):
