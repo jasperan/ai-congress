@@ -77,8 +77,10 @@ class _InlineCalls(ast.NodeVisitor):
 
 def _is_blocking(call):
     func = call.func
-    if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
-        return (func.value.id, func.attr) in BLOCKING_ATTR_CALLS
+    if isinstance(func, ast.Attribute):
+        if isinstance(func.value, ast.Name) and (func.value.id, func.attr) in BLOCKING_ATTR_CALLS:
+            return True
+        return func.attr in BLOCKING_NAME_CALLS
     return isinstance(func, ast.Name) and func.id in BLOCKING_NAME_CALLS
 
 
