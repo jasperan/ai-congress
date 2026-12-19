@@ -211,7 +211,10 @@ async fn run_main_loop(
         // Throughput tick for active sessions
         match &mut app.screen {
             ActiveScreen::ChatDashboard(s) => s.tick_throughput(),
-            ActiveScreen::Simulation(s) => s.tick_throughput(),
+            ActiveScreen::Simulation(s) => {
+                s.tick_throughput();
+                s.expire_toast();
+            }
             _ => {}
         }
 
@@ -428,6 +431,7 @@ async fn run_simulation_loop(
     loop {
         terminal.draw(|f| sim.draw(f, f.area()))?;
         sim.tick_throughput();
+        sim.expire_toast();
 
         if event::poll(Duration::from_millis(16))? {
             if let Event::Key(key) = event::read()? {

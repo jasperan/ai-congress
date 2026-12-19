@@ -1,12 +1,12 @@
 use std::collections::{HashMap, VecDeque};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, Paragraph},
+    widgets::{Block, Borders, List, ListItem, Paragraph, Wrap},
     Frame,
 };
 
@@ -84,6 +84,22 @@ pub struct FilibusterInfo {
 pub enum LayoutMode {
     Focus,
     Grid,
+    History,
+}
+
+#[derive(Clone, Debug)]
+pub enum ToastLevel {
+    Info,
+    Success,
+    Warning,
+    Error,
+}
+
+#[derive(Clone, Debug)]
+pub struct ToastState {
+    pub level: ToastLevel,
+    pub message: String,
+    pub expires_at: Instant,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -167,6 +183,7 @@ pub struct SimulationScreen {
     pub total_tokens: u64,
     pub layout_mode: LayoutMode,
     pub selected_agent: usize,
+    pub history_index: usize,
     pub feed_scroll: u16,
     pub running: bool,
     pub simulation_result: Option<String>,
@@ -181,6 +198,7 @@ pub struct SimulationScreen {
     pub historical_accuracy: Option<f64>,
     // New fields
     pub sentiment_history: HashMap<String, VecDeque<f64>>,
+    pub toast: Option<ToastState>,
     pub bill_text: String,
     pub previous_bill_text: String,
     pub show_inspector: bool,
@@ -209,6 +227,7 @@ impl SimulationScreen {
             total_tokens: 0,
             layout_mode: LayoutMode::Focus,
             selected_agent: 0,
+            history_index: 0,
             feed_scroll: 0,
             running: true,
             simulation_result: None,
@@ -222,6 +241,7 @@ impl SimulationScreen {
             persuasion_edges: Vec::new(),
             historical_accuracy: None,
             sentiment_history: HashMap::new(),
+            toast: None,
             bill_text: String::new(),
             previous_bill_text: String::new(),
             show_inspector: false,
@@ -577,6 +597,10 @@ impl SimulationScreen {
                     "FILIBUSTER: {} has taken the floor!",
                     agent_name,
                 ));
+                self.show_toast(
+                    ToastLevel::Warning,
+                    format!("Filibuster started: {}", agent_name),
+                );
             }
             "cloture_vote" => {
                 let result = event.result.clone().unwrap_or_default();
@@ -595,6 +619,7 @@ impl SimulationScreen {
                     fb.active = false;
                 }
                 self.add_system_feed(format!("Filibuster ended ({})", reason));
+                self.show_toast(ToastLevel::Info, format!("Filibuster ended ({})", reason));
             }
             "persuasion_update" => {
                 let influencer = event.influencer.clone().unwrap_or_default();
@@ -735,7 +760,8 @@ impl SimulationScreen {
                     result_msg.push_str(&format!(" | Historical accuracy: {:.0}%", acc));
                 }
 
-                self.add_system_feed(result_msg);
+                self.add_system_feed(result_msg.clone());
+                self.show_toast(ToastLevel::Success, result_msg);
             }
             "error" => {
                 let msg = event
@@ -743,6 +769,7 @@ impl SimulationScreen {
                     .clone()
                     .unwrap_or_else(|| "Unknown error".to_string());
                 self.add_system_feed(format!("ERROR: {}", msg));
+                self.show_toast(ToastLevel::Error, format!("Error: {}", msg));
             }
             _ => {
                 // Unknown event type; ignore silently
@@ -772,11 +799,49 @@ impl SimulationScreen {
         });
     }
 
+    pub fn show_toast(&mut self, level: ToastLevel, message: impl Into<String>) {
+        self.toast = Some(ToastState {
+            level,
+            message: message.into(),
+            expires_at: Instant::now() + Duration::from_secs(4),
+        });
+    }
+
+    pub fn expire_toast(&mut self) {
+        if self
+            .toast
+            .as_ref()
+            .is_some_and(|toast| Instant::now() >= toast.expires_at)
+        {
+            self.toast = None;
+        }
+    }
+
     pub fn toggle_layout(&mut self) {
         self.layout_mode = match self.layout_mode {
             LayoutMode::Focus => LayoutMode::Grid,
             LayoutMode::Grid => LayoutMode::Focus,
+            LayoutMode::History => LayoutMode::Focus,
         };
+    }
+
+    pub fn toggle_history(&mut self) {
+        self.layout_mode = match self.layout_mode {
+            LayoutMode::History => LayoutMode::Focus,
+            _ => LayoutMode::History,
+        };
+    }
+
+    pub fn next_history(&mut self) {
+        if self.history_index + 1 < self.feed.len() {
+            self.history_index += 1;
+        }
+    }
+
+    pub fn prev_history(&mut self) {
+        if self.history_index > 0 {
+            self.history_index -= 1;
+        }
     }
 
     pub fn next_agent(&mut self) {
@@ -815,8 +880,9 @@ impl SimulationScreen {
     pub fn force_complete(&mut self, msg: String) {
         self.running = false;
         if self.simulation_result.is_none() {
-            self.simulation_result = Some(msg);
+            self.simulation_result = Some(msg.clone());
         }
+        self.show_toast(ToastLevel::Error, msg);
     }
 
     // ── Key Handling ─────────────────────────────────────────────────────────
@@ -870,6 +936,7 @@ impl SimulationScreen {
                 match self.layout_mode {
                     LayoutMode::Focus => self.next_agent(),
                     LayoutMode::Grid => self.scroll_feed_down(),
+                    LayoutMode::History => self.next_history(),
                 }
                 super::Action::None
             }
@@ -877,7 +944,12 @@ impl SimulationScreen {
                 match self.layout_mode {
                     LayoutMode::Focus => self.prev_agent(),
                     LayoutMode::Grid => self.scroll_feed_up(),
+                    LayoutMode::History => self.prev_history(),
                 }
+                super::Action::None
+            }
+            KeyCode::Char('h') => {
+                self.toggle_history();
                 super::Action::None
             }
             KeyCode::PageDown => {
@@ -936,6 +1008,7 @@ impl SimulationScreen {
         match self.layout_mode {
             LayoutMode::Focus => self.draw_focus(f, chunks[1]),
             LayoutMode::Grid => self.draw_grid(f, chunks[1]),
+            LayoutMode::History => self.draw_history(f, chunks[1]),
         }
 
         // Overlays (drawn last, on top)
@@ -966,6 +1039,148 @@ impl SimulationScreen {
                 self.draw_inspector(f, area, agent_name);
             }
         }
+
+        if self.toast.is_some() {
+            let toast_area = Rect::new(
+                1,
+                chunks[2].y.saturating_sub(3),
+                area.width.saturating_sub(2),
+                3,
+            );
+            self.draw_toast(f, toast_area);
+        }
+    }
+
+    fn draw_history(&self, f: &mut Frame, area: Rect) {
+        let chunks = Layout::default()
+            .direction(Direction::Horizontal)
+            .constraints([Constraint::Percentage(40), Constraint::Percentage(60)])
+            .split(area);
+
+        let block_left = Block::default()
+            .title(Line::from(vec![Span::styled(
+                " Replay Feed ",
+                Style::default()
+                    .fg(theme::INFO)
+                    .add_modifier(Modifier::BOLD),
+            )]))
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(theme::DIM));
+
+        if self.feed.is_empty() {
+            let p = Paragraph::new("No history yet").block(block_left);
+            f.render_widget(p, chunks[0]);
+            let p2 = Paragraph::new("Run the simulation to collect replayable feed events.")
+                .block(
+                    Block::default()
+                        .title(" Replay Detail ")
+                        .borders(Borders::ALL)
+                        .border_style(Style::default().fg(theme::DIM)),
+                );
+            f.render_widget(p2, chunks[1]);
+            return;
+        }
+
+        let mut items = Vec::new();
+        for (idx, entry) in self.feed.iter().enumerate() {
+            let selected = idx == self.history_index;
+            let label = format!("[T{:>3}] {}", entry.tick, entry.agent_name);
+            let style = if selected {
+                Style::default()
+                    .fg(theme::INFO)
+                    .add_modifier(Modifier::BOLD)
+            } else {
+                Style::default().fg(theme::MUTED)
+            };
+            items.push(ListItem::new(Line::from(vec![
+                Span::styled(label, style),
+                Span::styled("  ", Style::default()),
+                Span::styled(
+                    truncate_str(&entry.content, chunks[0].width.saturating_sub(18) as usize),
+                    Style::default().fg(theme::DIM),
+                ),
+            ])));
+        }
+        let list = List::new(items).block(block_left);
+        f.render_widget(list, chunks[0]);
+
+        let entry = &self.feed[self
+            .history_index
+            .min(self.feed.len().saturating_sub(1))];
+        let party_color = theme::party_color(&entry.party);
+        let (icon, icon_color) = match entry.entry_type {
+            FeedEntryType::Speech => (">>", theme::INFO),
+            FeedEntryType::Vote => ("##", theme::WARNING),
+            FeedEntryType::System => ("**", theme::DIM),
+            FeedEntryType::Lobby => ("$$", theme::SECONDARY),
+            FeedEntryType::Filibuster => ("!!", theme::ERROR),
+            FeedEntryType::Amendment => ("&&", theme::SUCCESS),
+            FeedEntryType::DirectAddress => ("->", theme::PRIMARY),
+        };
+        let detail_lines = vec![
+            Line::from(Span::styled(
+                format!("{} {}", entry.agent_name, entry.timestamp),
+                Style::default()
+                    .fg(party_color)
+                    .add_modifier(Modifier::BOLD),
+            )),
+            Line::from(Span::styled(
+                format!(
+                    "Type: {:?}  Tick: {}  Marker: {}",
+                    entry.entry_type, entry.tick, icon
+                ),
+                Style::default().fg(icon_color),
+            )),
+            Line::from(Span::styled(
+                entry.content.as_str(),
+                Style::default().fg(theme::TEXT),
+            )),
+            Line::from(""),
+            Line::from(Span::styled(
+                "Use h to leave replay mode. Use j/k to move through the feed history.",
+                Style::default().fg(theme::DIM),
+            )),
+        ];
+        let detail = Paragraph::new(detail_lines)
+            .block(
+                Block::default()
+                    .title(Line::from(vec![Span::styled(
+                        " Replay Detail ",
+                        Style::default()
+                            .fg(theme::WARNING)
+                            .add_modifier(Modifier::BOLD),
+                    )]))
+                    .borders(Borders::ALL)
+                    .border_style(Style::default().fg(theme::DIM)),
+            )
+            .wrap(Wrap { trim: true });
+        f.render_widget(detail, chunks[1]);
+    }
+
+    fn draw_toast(&self, f: &mut Frame, area: Rect) {
+        let Some(toast) = self.toast.as_ref() else {
+            return;
+        };
+
+        let (prefix, color) = match toast.level {
+            ToastLevel::Info => ("•", theme::INFO),
+            ToastLevel::Success => ("✓", theme::SUCCESS),
+            ToastLevel::Warning => ("!", theme::WARNING),
+            ToastLevel::Error => ("✕", theme::ERROR),
+        };
+
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(color));
+        let content = Paragraph::new(Line::from(vec![
+            Span::styled(
+                format!(" {} ", prefix),
+                Style::default().fg(color).add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(toast.message.as_str(), Style::default().fg(color)),
+        ]))
+        .block(block);
+        f.render_widget(content, area);
     }
 
     // ── Header ───────────────────────────────────────────────────────────────
@@ -1077,6 +1292,16 @@ impl SimulationScreen {
         } else {
             theme::MUTED
         };
+        let layout_label = match self.layout_mode {
+            LayoutMode::Focus => "Focus",
+            LayoutMode::Grid => "Grid",
+            LayoutMode::History => "History",
+        };
+        let selected_agent = self
+            .agents
+            .get(self.selected_agent)
+            .map(|a| a.name.as_str())
+            .unwrap_or("None");
 
         let mut spans = vec![
             Span::styled(
@@ -1095,6 +1320,14 @@ impl SimulationScreen {
             Span::styled(
                 format!("  {} total", self.total_tokens),
                 Style::default().fg(theme::MUTED),
+            ),
+            Span::styled(
+                format!("  Layout: {}", layout_label),
+                Style::default().fg(theme::WARNING),
+            ),
+            Span::styled(
+                format!("  Agent: {}", truncate_str(selected_agent, 16)),
+                Style::default().fg(theme::SECONDARY),
             ),
         ];
 
@@ -1117,12 +1350,26 @@ impl SimulationScreen {
             ),
             Span::styled(":layout ", Style::default().fg(theme::SUBTEXT)),
             Span::styled(
+                "h",
+                Style::default()
+                    .fg(theme::INFO)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(":replay ", Style::default().fg(theme::SUBTEXT)),
+            Span::styled(
                 "j/k",
                 Style::default()
                     .fg(theme::INFO)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::styled(":agent ", Style::default().fg(theme::SUBTEXT)),
+            Span::styled(":focus/feed ", Style::default().fg(theme::SUBTEXT)),
+            Span::styled(
+                "PgUp/PgDn",
+                Style::default()
+                    .fg(theme::INFO)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(":scroll ", Style::default().fg(theme::SUBTEXT)),
             Span::styled(
                 "g",
                 Style::default()
