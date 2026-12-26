@@ -187,13 +187,24 @@ def _ws_drain(ws):
             return types, msg
 
 
+def _client_from(app, host):
+    """TestClient whose requests carry ``host`` as peer address (the pinned Starlette has no ``client=``)."""
+
+    async def with_peer(scope, receive, send):
+        if scope["type"] in ("http", "websocket"):
+            scope["client"] = (host, 5000)
+        await app(scope, receive, send)
+
+    return TestClient(with_peer)
+
+
 def test_ws_chat_is_rate_limited_like_http(monkeypatch):
     from ai_congress.api.main import app
     from ai_congress.api.state import security_ctx
 
     monkeypatch.setattr(security_ctx, "high_rate_limiter", RateLimiter(limit=2, window_s=60))
     calls = _stub_ws_swarm(monkeypatch)
-    remote = TestClient(app, client=("203.0.113.9", 5000))
+    remote = _client_from(app, "203.0.113.9")
     with remote.websocket_connect("/ws/chat") as ws:
         for _ in range(2):
             ws.send_json({"prompt": "p", "models": ["m"], "mode": "multi_model"})
@@ -220,7 +231,7 @@ def test_ws_simulation_is_rate_limited_like_http(monkeypatch):
 
     monkeypatch.setattr(sim_mod, "CongressSimulation", _Sim)
     monkeypatch.setattr(security_ctx, "high_rate_limiter", RateLimiter(limit=1, window_s=60))
-    remote = TestClient(app, client=("203.0.113.9", 5000))
+    remote = _client_from(app, "203.0.113.9")
     with remote.websocket_connect("/ws/simulation") as ws:
         ws.send_json({"topic": "t"})
         assert ws.receive_json()["type"] == "simulation_end"
@@ -236,7 +247,7 @@ def test_ws_loopback_client_stays_exempt(monkeypatch):
 
     monkeypatch.setattr(security_ctx, "high_rate_limiter", RateLimiter(limit=1, window_s=60))
     calls = _stub_ws_swarm(monkeypatch)
-    local = TestClient(app, client=("127.0.0.1", 5000))
+    local = _client_from(app, "127.0.0.1")
     with local.websocket_connect("/ws/chat") as ws:
         for _ in range(3):
             ws.send_json({"prompt": "p", "models": ["m"], "mode": "multi_model"})
@@ -258,7 +269,7 @@ def test_ws_simulation_clamps_tick_count(monkeypatch):
             yield {"type": "simulation_end"}
 
     monkeypatch.setattr(sim_mod, "CongressSimulation", _Sim)
-    client = TestClient(app, client=("127.0.0.1", 5000))
+    client = _client_from(app, "127.0.0.1")
     for requested, expected in ((1_000_000_000, MAX_WS_SIM_TICKS), (-5, 1), (30, 30)):
         with client.websocket_connect("/ws/simulation") as ws:
             ws.send_json({"topic": "t", "num_agents": 999, "num_ticks": requested})
@@ -271,7 +282,7 @@ def test_ws_chat_rejects_oversized_or_malformed_model_list(monkeypatch):
     from ai_congress.api.main import MAX_WS_MODELS, app
 
     calls = _stub_ws_swarm(monkeypatch)
-    client = TestClient(app, client=("127.0.0.1", 5000))
+    client = _client_from(app, "127.0.0.1")
     with client.websocket_connect("/ws/chat") as ws:
         for bad in ([f"m{i}" for i in range(MAX_WS_MODELS + 1)], "not-a-list", [1, 2]):
             ws.send_json({"prompt": "p", "models": bad, "mode": "multi_model"})
