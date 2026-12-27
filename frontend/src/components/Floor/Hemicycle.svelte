@@ -2,7 +2,7 @@
   // The chamber: one bench per member. A bench fills while its member speaks,
   // turns solid when it votes, and after the count each side sits together:
   // brass carried, ink dissented.
-  import { blocIndex } from '../../lib/session.js'
+  import { blocIndex, shadeOf } from '../../lib/session.js'
 
   export let session
 
@@ -61,7 +61,7 @@
   <svg viewBox="0 16 880 312" role="img" aria-label={`The chamber. ${summary}`}>
     {#each benches as b (b.seat.name)}
       <g class={b.seat.state} class:lead={b.side === 0 && session.result.outcome !== 'tie'} class:dissent={b.side > 0 || (b.side === 0 && session.result.outcome === 'tie')} class:voted={b.seat.votes.length > 0}>
-        <path class="bench" d={b.shape} />
+        <path class="bench" d={b.shape} style:opacity={b.side >= 0 ? shadeOf(session.result, b.side) : 1} />
         {#if b.fill}<path class="spoken" d={b.fill} />{/if}
         {#if b.seat.changed}<path class="moved" d={b.moved} />{/if}
         {#if benches.length <= 12}

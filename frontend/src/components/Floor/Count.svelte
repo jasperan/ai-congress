@@ -1,6 +1,6 @@
 <script>
   // The division: every bloc, its members and its share of the vote.
-  import { seatLabel } from '../../lib/session.js'
+  import { seatLabel, shadeOf } from '../../lib/session.js'
 
   export let result
 
@@ -14,7 +14,7 @@
   {#each result.blocs as bloc, i}
     <li class:lead={i === 0 && result.outcome !== 'tie'}>
       <p class="decision">{bloc.decision || 'No clear vote'}</p>
-      <div class="track" aria-hidden="true"><span style="width: {bloc.share * 100}%"></span></div>
+      <div class="track" aria-hidden="true"><span style:width="{bloc.share * 100}%" style:opacity={shadeOf(result, i)}></span></div>
       <p class="figure tally">{bloc.voters.length}</p>
       <p class="voters">{names(bloc.voters)}</p>
     </li>

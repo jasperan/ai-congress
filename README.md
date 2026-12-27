@@ -11,7 +11,10 @@
 
 </div>
 
-<img src="docs/images/debate.png" alt="A finished debate: the chamber coloured by vote, the case that carried, the count, and one member who changed its vote">
+<a href="https://jasperan.github.io/ai-congress/"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/debate-dark.png">
+  <img src="docs/images/debate-light.png" alt="A finished debate on microservices. Five benches in a half circle, four for No and one for Yes. Below, the case that carried and the count.">
+</picture></a>
 
 AI Congress seats the models you already have in Ollama, asks them all the same thing, and counts what they decided. You get the answer that carried, how firmly it carried, and what the others said against it. It runs on your machine, from a terminal, a web page or an HTTP API.
 
@@ -52,7 +55,7 @@ Counting is the hard part. "Yes, adopt microservices" and "No, do not adopt micr
 
 When in doubt the count stays split. A false split is visible and you can judge it. A false consensus is not.
 
-One model has one vote. If you [benchmark your own models](docs/benchmark.md), their measured accuracy becomes their voting weight.
+One model has one vote. If you [benchmark your own models](docs/benchmark.md), the more accurate ones count for more.
 
 ## Does it help?
 

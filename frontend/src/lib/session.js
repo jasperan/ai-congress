@@ -97,6 +97,12 @@ export function blocIndex(session, seatName) {
   return session.result ? session.result.blocs.findIndex((b) => b.voters.includes(seatName)) : -1
 }
 
+/** Shade of a side: the leader is solid, every further dissent a step lighter. */
+export function shadeOf(result, side) {
+  const step = result.outcome === 'tie' ? side : side - 1
+  return Math.max(0.35, 1 - 0.25 * Math.max(0, step))
+}
+
 export function headline(result) {
   if (result.outcome === 'tie') return { decision: 'No majority', detail: `Tied ${result.division}` }
   const detail = { unanimous: 'Unanimous', majority: 'Carried' }[result.outcome] || 'Leads without a majority'
