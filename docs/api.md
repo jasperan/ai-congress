@@ -26,7 +26,7 @@ The result:
 
 | Field | |
 |---|---|
-| `decision` | what the leading side voted for |
+| `decision` | what the leading side voted for. `null` on a tie |
 | `outcome` | `unanimous`, `majority`, `plurality`, `tie`, or `no_vote` when nobody answered |
 | `division` | the count with the leading side first, as in `4-1` or `2-1-1-1` |
 | `confidence` | the leading side's share of the vote. It measures agreement, not the chance of being right |

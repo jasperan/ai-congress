@@ -7,6 +7,8 @@ from ..utils.config_loader import OllamaConfig
 import logging
 import re
 
+from .ballot import vote_weight
+
 logger = logging.getLogger(__name__)
 
 
@@ -98,7 +100,9 @@ class ModelRegistry:
         so otherwise each model gets one vote.
         """
         if models and all(m in self.measured for m in models):
-            return [self.get_model_weight(m) for m in models]
+            weights = [vote_weight(self.get_model_weight(m)) for m in models]
+            if any(weights):
+                return weights
         return [1.0] * len(models)
 
     def suggest_council(self, size: int = 5, max_size_gb: float = 12.0) -> List[str]:

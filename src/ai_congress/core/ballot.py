@@ -12,45 +12,81 @@ agreement; pooling two different answers invents a consensus.
 from __future__ import annotations
 
 import asyncio
+import math
 import re
 import unicodedata
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Awaitable, Callable, Iterable, List, Optional, Sequence
 
-BALLOT_INSTRUCTION = (
-    "Give your reasoning first, in one short paragraph. Then finish with your vote "
-    "on its own last line, starting with the word VOTE and a colon. The vote is your "
-    "answer and nothing else: the number if the question asks for a number, the letter "
-    "if it lists lettered options, the name if it asks which one, yes or no if it asks "
-    "whether. For anything else, vote for one course of action in eight words or fewer."
+_OPTION_LINE_RE = re.compile(r"^\s*\(?[A-Z][.):]\s+\S", re.M)
+_WHETHER_RE = re.compile(
+    r"^(?:so |and |but |then )?(?:should|shall|is|are|was|were|will|would|can|could|do|does|did|has|have|had|may|might|must)\b", re.I
 )
+_HOW_MANY_RE = re.compile(
+    r"\b(?:how (?:many|much|long|old|far|tall|often|fast|big|heavy)|what (?:is|was|are) the (?:total|number|sum|cost|price|average|percentage|probability))\b", re.I
+)
+
+
+def ballot_instruction(prompt: str) -> str:
+    """How to vote on this question.
+
+    Only the form that fits is described. Given the whole list ("a letter if it
+    has options, a number if..."), small models vote "A" or "number" on questions
+    that have neither.
+    """
+    sentences = re.split(r"(?<=[.?!])\s+|\n+", prompt.strip())
+    asked = next((s for s in reversed(sentences) if s.endswith("?")), sentences[-1])
+    if len(_OPTION_LINE_RE.findall(prompt)) >= 2:
+        form = "VOTE: followed by the letter of the one option you choose."
+    elif _WHETHER_RE.match(asked) and not re.search(r"\bor\b", asked, re.I):
+        form = "either VOTE: Yes or VOTE: No."
+    elif _HOW_MANY_RE.search(asked):
+        form = "VOTE: followed by the number and nothing else."
+    else:
+        form = "VOTE: followed by your answer in eight words or fewer."
+    return (
+        "Give your reasoning first, in one short paragraph. "
+        f"Then commit to one answer. Your last line must be {form}"
+    )
+
 
 # "Vote: x" at the start of a line, or VOTE in capitals anywhere. Small models
 # often drop the colon after the capitalised word, or put the vote on the next line.
 _VOTE_RE = re.compile(
-    r"(?:^[^\w\n]*(?i:(?:my\s+|final\s+)?vote)[ \t*_]*[:：]|\bVOTE\b)[\s*_:：]*(?P<v>[^\s*_:：].*)$", re.M
+    r"(?:^[^\w\n]*(?i:(?:my\s+|final\s+)?vote)[ \t*_]*[:：]|\bVOTE\b)[\s*_:：]*(?:[-\u2013\u2014]\s+)?(?P<v>[^\s*_:：].*)$", re.M
 )
 _BOXED_RE = re.compile(r"\\boxed\{((?:[^{}]|\{[^{}]*\})+)\}")
 _GSM_RE = re.compile(r"^####\s*(.+)$", re.M)
 _ANSWER_RE = re.compile(
-    r"(?:final answer|the answer|correct answer|answer|the vote)\s*(?:is|:)\s*[:*_\s]*(?P<v>[^\n]+)", re.I
+    r"(?:(?:final answer|the answer|correct answer|answer|the vote)\s*(?:is|:)|\bI (?:choose|pick|vote for))\s*[:*_\s]*(?P<v>[^\n]+)", re.I
 )
 _REASON_RE = re.compile(r",?\s+(?:because|since|based on|given|as|so)\b", re.I)
 _HEDGE_RE = re.compile(
     r"(?:it |that |this )?(?:not|never|un(?:clear|certain|known)|depend\w*|complicated|complex|nuanced"
     r"|debatable|subjective|clear-cut)\b", re.I
 )
-_PLACEHOLDER_RE = re.compile(r"^<.*>$")
+# The form copied instead of filled in: "<answer>", "number", "Yes or VOTE: No".
+_PLACEHOLDER_RE = re.compile(
+    r"^(?:<.*>|(?:the |your |a )?(?:number|letter|answer|option|name)|followed by .*|yes or (?:vote[:\s]*)?no)$", re.I
+)
 _MAX_BALLOT_WORDS = 16
 
 _NUMBER_RE = re.compile(r"[-+]?\d[\d,]*(?:\.\d+)?|[-+]?\.\d+")
 _OPTION_RE = re.compile(r"^(?:option|choice|answer)?\s*\(?([a-z])\)?(?:\s*[.):]\s*.*|)$", re.I)
-_LEADING_FILLER = re.compile(r"^(?:the|a|an|it is|it's|that is)\s+", re.I)
+_LEADING_FILLER = re.compile(
+    r"^(?:(?:choose|use|pick|select|go with|adopt)\s+)?(?:the|a|an|it is|it's|that is)?\s*\b", re.I
+)
+_ASIDE_RE = re.compile(r"\s*\([^)]*\)")
 _CURRENCIES = {"$": "dollar", "€": "euro", "£": "pound", "¥": "yen"}
 _NEGATIONS = {"no", "not", "never", "none", "cannot", "dont", "doesnt", "shouldnt", "wont", "isnt", "avoid"}
+# Words that make a longer answer a different one: "Postgres or MySQL", "raise prices later".
+_TURNS = {
+    "and", "or", "over", "than", "instead", "but", "unless", "if", "except", "without", "then", "until", "only",
+    "before", "after", "later", "against", "versus", "vs", "plus", "both", "either", "when", "once",
+}
 _STOPWORDS = {
-    "a", "an", "the", "is", "are", "was", "be", "of", "to", "in", "on", "for", "and", "or",
+    "a", "an", "the", "is", "are", "was", "be", "of", "to", "in", "on", "for", "and",
     "it", "its", "this", "that", "with", "by", "as", "at", "i", "we", "you", "my", "our",
 }
 
@@ -107,8 +143,12 @@ def extract_decision(text: str) -> Optional[str]:
     opening = re.match(r"(yes|no)\s*[,.:;!\u2014-]", _clean(text), re.I)
     if opening:
         return opening.group(1).capitalize()
-    if "\n" not in text and len(text.split()) <= 6:
-        return _clean(text) or None
+    # The answer alone on the last line, without the word VOTE.
+    last = text.rsplit("\n", 1)[-1].strip()
+    alone = last == text
+    is_prose = re.search(r"[!?:,]$" if alone else r"[!?:,.]$|^[-*] ", last) or _HEDGE_RE.match(last)
+    if len(last.split()) <= (6 if alone else 4) and not is_prose and not _VOTE_RE.search(text):
+        return _clean(last) or None
     return None
 
 
@@ -178,6 +218,7 @@ def decision_key(decision: str) -> str:
     if number:
         amount, unit = number
         return " ".join([f"{amount:f}", *sorted(unit)])
+    value = _ASIDE_RE.sub("", value) or value  # "PostgreSQL (RDS)" is a vote for PostgreSQL
     value = re.sub(r"[^\w\s%$.+/#-]", " ", value.lower())
     return re.sub(r"\s+", " ", _LEADING_FILLER.sub("", value)).strip()
 
@@ -202,7 +243,18 @@ def same_decision(a: str, b: str) -> bool:
     ta, tb = _option_text(a), _option_text(b)
     if ta and tb:
         return False  # two labelled options that already differ
-    return bool(ta or tb) and decision_key(ta or a) == decision_key(tb or b)
+    if (ta or tb) and decision_key(ta or a) == decision_key(tb or b):
+        return True
+    return _elaborates(a, b) or _elaborates(b, a)
+
+
+def _elaborates(longer: str, shorter: str) -> bool:
+    """Whether ``longer`` is ``shorter`` with a few words added, none of which turns it."""
+    if any(_is_exact(v) or _yes_no(v) for v in (longer, shorter)):
+        return False
+    words = [set(re.findall(r"[\w+#.]+", decision_key(v))) - (_STOPWORDS - _TURNS) for v in (longer, shorter)]
+    added = words[0] - words[1]
+    return bool(words[1]) and words[1] <= words[0] and len(added) <= 3 and not added & (_TURNS | _NEGATIONS)
 
 
 def _is_exact(decision: str) -> bool:
@@ -365,6 +417,17 @@ def outcome(shares: Iterable[float]) -> str:
     if abs(ranked[0] - ranked[1]) < 1e-9:
         return "tie"
     return "majority" if ranked[0] > 0.5 else "plurality"
+
+
+def vote_weight(accuracy: float) -> float:
+    """What a voter of this accuracy is worth beside others: its log-odds.
+
+    For independent voters this is the optimal weight. A voter that is right 78%
+    of the time counts twice as much as one that is right 65% of the time, and
+    one no better than a coin counts for nothing.
+    """
+    p = min(max(accuracy, 0.01), 0.99)
+    return max(0.0, math.log(p / (1 - p)))
 
 
 def division(blocs: Sequence[dict]) -> str:

@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import math
 import random
 import time
 from collections import defaultdict
@@ -24,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-from .core.ballot import BALLOT_INSTRUCTION, extract_decision, group_decisions, same_decision
+from .core.ballot import ballot_instruction, extract_decision, group_decisions, same_decision, vote_weight
 
 DEFAULT_QUESTIONS = Path("benchmarks/questions.jsonl")
 MAX_TOKENS = 512
@@ -43,8 +42,7 @@ class Question:
         text = self.question
         if self.choices:
             text += "\n\n" + "\n".join(f"{k}) {v}" for k, v in self.choices.items())
-            text += "\n\nVote with the letter of one option."
-        return f"{text}\n\nThink it through in a few short sentences.\n\n{BALLOT_INSTRUCTION}"
+        return f"{text}\n\n{ballot_instruction(text)}"
 
     def correct(self, decision: Optional[str]) -> bool:
         if decision is None:
@@ -173,12 +171,6 @@ def best_single(questions: Sequence[Question], models: Sequence[str], samples: S
     return max(models, key=lambda m: sum(q.correct(samples.get("solo", q.id, m)["decision"]) for q in questions))
 
 
-def _log_odds(right: int, total: int) -> float:
-    """Optimal vote weight for an independent voter of this accuracy, smoothed."""
-    p = (right + 1) / (total + 2)
-    return max(0.0, math.log(p / (1 - p)))
-
-
 def _interval(hits: Sequence[float], rng: random.Random) -> Tuple[float, float]:
     """95% bootstrap interval of a mean, resampling questions."""
     n = len(hits)
@@ -211,7 +203,7 @@ def score(questions: Sequence[Question], models: Sequence[str], samples: Samples
         agreement[round(share * len(models))].append(vote[-1])
         # Weights come from every question except this one, so nothing is graded
         # with a weight it helped to set.
-        weights = [_log_odds(sum(right[m]) - right[m][i], len(questions) - 1) for m in models]
+        weights = [vote_weight((sum(right[m]) - right[m][i] + 1) / (len(questions) + 1)) for m in models]
         weighted.append(q.correct(_elect(decisions, weights)[0]))
     hits["council"], cost["council"], calls["council"] = vote, council_tokens, len(models)
     hits["weighted"], cost["weighted"], calls["weighted"] = weighted, council_tokens, len(models)

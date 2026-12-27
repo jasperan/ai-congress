@@ -12,14 +12,9 @@ def _load(name):
     return json.loads((CONFIG / name).read_text(encoding="utf-8"))
 
 
-def test_benchmark_weights_are_fractions():
-    benchmarks = _load("models_benchmark.json")
-    assert benchmarks
-    for model, entry in benchmarks.items():
-        assert "accuracy" in entry, f"{model} has no accuracy weight"
-        for key in ("accuracy", "mmlu"):
-            if key in entry:
-                assert isinstance(entry[key], (int, float)) and 0.0 <= entry[key] <= 1.0, f"{model}.{key}={entry[key]!r}"
+def test_no_accuracy_is_bundled():
+    """Voting weights come from the user's own benchmark, never from a guess."""
+    assert _load("models_benchmark.json") == {}
 
 
 def test_personality_profiles_construct_and_stay_in_range():

@@ -29,7 +29,7 @@ from dataclasses import dataclass, field, fields
 from typing import Awaitable, Callable, Dict, List, Optional, Tuple
 
 from .ballot import (
-    BALLOT_INSTRUCTION,
+    ballot_instruction,
     extract_decision,
     group_decisions,
     strip_vote_line,
@@ -62,7 +62,7 @@ ROUND1_PROMPT = (
     "Provide your independent analysis of the user's question. "
     "You cannot see other council members yet. Keep it under 400 words. "
     "Be concrete, name the trade-offs you see, and flag anything you are unsure about.\n\n"
-    "User's question:\n{question}\n\n" + BALLOT_INSTRUCTION
+    "User's question:\n{question}"
 )
 
 ROUND2_TEMPLATE = (
@@ -76,11 +76,11 @@ ROUND2_TEMPLATE = (
 
 ROUND3_TEMPLATE = (
     "Round 3: final position. Given the debate so far:\n\n{others}\n\n"
-    "State your final position in under 100 words. Lead with a concrete "
+    "State your final position in under 100 words, without introducing yourself. Lead with a concrete "
     "recommendation. End with the single assumption most likely to make "
     "you wrong. Change your position only if an argument above gave you a "
     "reason to, not because others disagree.\n\n"
-    "User's question:\n{question}\n\n" + BALLOT_INSTRUCTION
+    "User's question:\n{question}"
 )
 
 STEELMAN_TEMPLATE = (
@@ -444,6 +444,7 @@ class DeliberationOrchestrator:
                     "Treat the search evidence above as constrained context: "
                     "use it, but flag where your analysis goes beyond it."
                 )
+        prompt = f"{prompt}\n\n{ballot_instruction(question)}"
         outputs = await self._ask_all(agents, lambda _a: prompt, temperature, ballot_round="opening")
         for o in outputs:
             o["response"] = _enforce_word_limit(o.get("response", ""), self.config.round1_word_limit)
@@ -585,7 +586,8 @@ class DeliberationOrchestrator:
             prompt = ROUND3_TEMPLATE.format(
                 others=self._transcript(a, agents, round2.outputs), question=question,
             )
-            return prompt + (self._own_words(a, round1.outputs) if round1 else "") + evidence_verification
+            own = self._own_words(a, round1.outputs) if round1 else ""
+            return f"{prompt}{own}{evidence_verification}\n\n{ballot_instruction(question)}"
         outputs = await self._ask_all(agents, build, temperature, ballot_round="closing")
         for o in outputs:
             o["response"] = _enforce_word_limit(o.get("response", ""), self.config.round3_word_limit)

@@ -37,7 +37,7 @@ def test_vote_streams_every_member_then_the_count(client):
     kinds = [f["type"] for f in frames]
     assert kinds[0] == "start" and kinds[-2:] == ["final_answer", "end"]
     assert kinds.index("chunk") < kinds.index("ballot") < kinds.index("model_response")
-    assert {f["name"]: f["decision"] for f in frames if f["type"] == "ballot"} == {"a": "Yes", "b": "yes", "c": "No"}
+    assert {f["name"]: f["decision"] for f in frames if f["type"] == "ballot"} == {"a": "Yes", "b": "Yes", "c": "No"}
     final = frames[-2]
     assert (final["outcome"], final["division"]) == ("majority", "2-1")
     assert [d["voters"] for d in final["dissent"]] == [["c"]]
@@ -53,7 +53,7 @@ def test_vote_streams_every_member_then_the_count(client):
 def test_every_mode_works_over_the_socket(client, request_):
     frames = ask(client, prompt="Ship it?", **request_)
     assert frames[-1]["type"] == "end", frames[-1]
-    assert frames[-2]["decision"].lower() == "yes" or frames[-2]["outcome"] == "tie"
+    assert frames[-2]["decision"] == ("Yes" if frames[-2]["outcome"] != "tie" else None)
 
 
 def test_finished_session_is_on_the_record(client):

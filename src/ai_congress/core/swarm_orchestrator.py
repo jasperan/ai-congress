@@ -17,7 +17,7 @@ import uuid
 from typing import Callable, Dict, List, Optional, Sequence
 
 from .ballot import (
-    BALLOT_INSTRUCTION,
+    ballot_instruction,
     division,
     extract_decision,
     group_decisions,
@@ -262,11 +262,12 @@ class SwarmOrchestrator:
         blocs = sorted(breakdown.values(), key=lambda b: b["weight"], reverse=True)
         total = sum(b["weight"] for b in blocs) or 1.0
         leading = blocs[0]
+        result = outcome(b["weight"] / total for b in blocs)
         return {
             "final_answer": winner,
-            "decision": leading["decision"],
+            "decision": None if result == "tie" else leading["decision"],
             "confidence": share,
-            "outcome": outcome(b["weight"] / total for b in blocs),
+            "outcome": result,
             "division": division(blocs),
             "vote_breakdown": breakdown,
             "dissent": [
@@ -361,7 +362,7 @@ class SwarmOrchestrator:
             {
                 "model_name": m,
                 "voter": m,
-                "prompt": f"{prompt}\n\n{BALLOT_INSTRUCTION}",
+                "prompt": f"{prompt}\n\n{ballot_instruction(prompt)}",
                 "temperature": temperature,
                 "system_prompt": system_prompt,
                 "reasoning_mode": reasoning_mode,
@@ -427,7 +428,7 @@ class SwarmOrchestrator:
             {
                 "model_name": model,
                 "voter": f"{model}@{t:g}#{i}",
-                "prompt": f"{prompt}\n\n{BALLOT_INSTRUCTION}",
+                "prompt": f"{prompt}\n\n{ballot_instruction(prompt)}",
                 "temperature": t,
                 "system_prompt": system_prompt,
             }
@@ -455,7 +456,7 @@ class SwarmOrchestrator:
             {
                 "model_name": m,
                 "voter": f"{m}@{t:g}#{i}",
-                "prompt": f"{prompt}\n\n{BALLOT_INSTRUCTION}",
+                "prompt": f"{prompt}\n\n{ballot_instruction(prompt)}",
                 "temperature": t,
                 "system_prompt": system_prompt,
             }
@@ -491,7 +492,7 @@ class SwarmOrchestrator:
                 "messages": [
                     {"role": "system", "content": p["system_prompt"]},
                     *(history or []),
-                    {"role": "user", "content": f"{prompt}\n\n{BALLOT_INSTRUCTION}"},
+                    {"role": "user", "content": f"{prompt}\n\n{ballot_instruction(prompt)}"},
                 ],
                 "temperature": temperature,
             }

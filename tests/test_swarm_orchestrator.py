@@ -90,7 +90,7 @@ class TestVote:
         registry.models_cache = {"a": {"name": "a"}, "b": {"name": "b"}}
         asyncio.run(registry.load_benchmark_weights(str(table)))
         assert registry.council_weights(["a", "b"]) == [1.0, 1.0]
-        assert registry.council_weights(["b"]) == [0.6]
+        assert registry.council_weights(["b"]) == [pytest.approx(0.405, abs=0.001)]
 
     def test_judged_count_agrees_with_itself(self):
         def script(model, prompt):
@@ -147,7 +147,7 @@ class TestWeights:
         registry.measured = {"a"}
         assert registry.council_weights(["a", "b"]) == [1.0, 1.0]
         registry.measured.add("b")
-        assert registry.council_weights(["a", "b"]) == [0.9, 0.5]
+        assert registry.council_weights(["a", "b"]) == [pytest.approx(2.197, abs=0.001), 0.0]
 
 
 class TestBackends:

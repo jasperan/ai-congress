@@ -38,7 +38,15 @@ A file named `triads.json`, `personalities.json` or `models_benchmark.json` in `
 
 ## Voting weights
 
-Every model has one vote, unless every seated model has a measured accuracy. Then each vote is worth that accuracy. Measure your own with [`ai-congress bench --save-weights`](benchmark.md). Mixing measured and unmeasured models falls back to one vote each, because an unknown is not the same as a low score.
+Every model has one vote. To let accurate models count for more, measure yours:
+
+```bash
+ai-congress bench --save-weights
+```
+
+This writes `config/models_benchmark.json`, which is read from the working directory. Weights apply when every seated model has been measured. One unknown and all go back to one vote each, because an unknown is not a low score. A model with accuracy *p* weighs log(*p* / (1 − *p*)), so 78% counts twice as much as 65%, and 50% counts for nothing.
+
+Accuracy on school questions says little about judgement calls. Weigh the vote when your questions resemble the ones you measured with.
 
 ## Where data lives
 

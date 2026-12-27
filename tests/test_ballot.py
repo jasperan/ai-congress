@@ -5,6 +5,7 @@ import itertools
 import pytest
 
 from src.ai_congress.core.ballot import (
+    ballot_instruction,
     contradicts,
     extract_decision,
     group_decisions,
@@ -32,6 +33,13 @@ pytestmark = pytest.mark.unit
     ("The offspring must be Rr.\n\nVOTE B:", "B:"),
     ("Convert to hours, which gives us VOTE 60 hours.", "60 hours"),
     ("**VOTE**: monolith", "monolith"),
+    ("It handles evolving data well.\n\nPostgreSQL", "PostgreSQL"),
+    ("It stays liquid, as argued.\n\nHope this helps!", None),
+    ("The pH is below 7.\n\nI choose option A) 4-6.", "option A) 4-6"),
+    ("VOTE: number\n\nvote is number", None),
+    ("VOTE: Yes or VOTE: No", None),
+    ("VOTE - Microservices, with caution", "Microservices, with caution"),
+    ("VOTE: -5", "-5"),
     ("500 km + 360 km = 860 km\n\nVote: : 860", "860"),
     ("Jenny eats the remaining 9 cookies. Therefore, VOTE:\n\n9", "9"),
     ("The vote is C: Carbohydrates.", "C: Carbohydrates"),
@@ -52,6 +60,22 @@ def test_extract_decision(text, decision):
     assert extract_decision(text) == decision
 
 
+@pytest.mark.parametrize("question, form", [
+    ("Should a five-person startup build its first product as microservices?", "Yes"),
+    ("We have 40 people. Is a four-day week worth trying?", "Yes"),
+    ("Should we use Postgres or DynamoDB?", "eight words"),
+    ("Which database should a solo developer choose?", "eight words"),
+    ("Explain the trade-offs of event sourcing.", "eight words"),
+    ("A train leaves at 14:20 and arrives at 17:05. How many minutes is the trip?", "number"),
+    ("What melts first?\n\nA) ice\nB) iron\nC) gold", "letter"),
+    ("Notes from the web: is it so? Yes.\n\nUser Question: How much does it cost?", "number"),
+])
+def test_instruction_describes_only_the_form_that_fits(question, form):
+    text = ballot_instruction(question)
+    assert form in text
+    assert sum(word in text for word in ("Yes", "eight words", "number", "letter")) == 1
+
+
 @pytest.mark.parametrize("a, b, same", [
     ("42", "42 apples", True),
     ("$1,200", "1200.00", True),
@@ -60,6 +84,15 @@ def test_extract_decision(text, decision):
     ("A) erosion", "B) erosion", False),
     ("Yes", "yes, with conditions", True),
     ("The monolith", "monolith", True),
+    ("PostgreSQL (RDS)", "Use PostgreSQL", True),
+    ("Use caching", "Avoid caching", False),
+    ("PostgreSQL is the best choice", "PostgreSQL is the best choice always", True),
+    ("Monolith", "Start with a monolith", True),
+    ("PostgreSQL", "PostgreSQL or MySQL", False),
+    ("Use caching", "Use caching and sharding", False),
+    ("MySQL", "PostgreSQL over MySQL", False),
+    ("Raise prices", "Never raise prices", False),
+    ("Monolith", "Monolith then microservices", False),
     ("5 cents", "5 dollars", False),
     ("$5", "5 dollars", True),
     ("$5", "5 cents", False),
