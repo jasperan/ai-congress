@@ -11,8 +11,6 @@ venv/
 node_modules/
 frontend/node_modules/
 frontend/dist/
-interactive/node_modules/
-interactive/.next/
 
 # Rust / TUI
 tui-rs/target/
@@ -34,6 +32,5 @@ static/
 .omx/
 .clinerules/
 
-# Docs & images already in repo
-docs/slides/
-img/
+docs/
+benchmarks/

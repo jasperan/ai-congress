@@ -1,10 +1,12 @@
-FROM python:3.11-slim
+FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
 
 WORKDIR /app
+COPY pyproject.toml uv.lock README.md LICENSE ./
+RUN uv sync --frozen --no-install-project
+COPY src ./src
+RUN uv sync --frozen --no-editable
 
-COPY requirements.txt pyproject.toml .
-RUN pip install --no-cache-dir -r requirements.txt && pip install -e .
-
-COPY . .
-
-CMD ["uvicorn", "src.ai_congress.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+ENV PATH="/app/.venv/bin:$PATH" AI_CONGRESS_DATA=/data
+VOLUME /data
+EXPOSE 8000
+CMD ["ai-congress", "serve", "--host", "0.0.0.0"]

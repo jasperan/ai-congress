@@ -2,7 +2,38 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [0.3.0] - Unreleased
+
+### Changed
+- **Votes are counted by decision, not by text similarity.** Two opposite answers used to be pooled and reported as 100% agreement because their wording was alike. Members now end with a ballot line, and only answers that reach the same decision are pooled. Results gained `decision`, `outcome`, `division` and `dissent`.
+- In a debate every member votes before and after. The record shows who changed their mind, and peers see each other by role instead of by model name.
+- One model has one vote unless every seated model has a measured accuracy. The bundled accuracy figures were estimates and are gone.
+- New command line: `ai-congress ask`, `models`, `triads`, `bench`, `negotiate`, `serve` and `pull`. It replaces `run_cli.py`, `run_server.py`, `cli.py` and the menu-driven Python TUI.
+- New web page, served by `ai-congress serve` with no Node install. It shows the chamber live, keeps every session under Record, and can stop a run.
+- With no models named, one installed model per family is seated.
+- A council can mix local and remote models. Each remote seat keeps its own model.
+- Sessions and learned state live in `AI_CONGRESS_DATA`, `./data`, or `~/.local/share/ai-congress`. Bundled configuration moved into the package, and a file of the same name in `config/` still overrides it.
+- A single answer may take 10 minutes before it times out, up from 2, so cold models on a CPU get to vote.
+
+### Added
+- `ai-congress bench` compares the council with its best member at equal cost.
+- `GET /api/models/council` returns the default council.
+- `.env` is read at startup.
+
+### Fixed
+- Hybrid mode over WebSocket, `multi_request` in the terminal, and streaming from OpenAI-compatible endpoints crashed.
+- Document and web search options were ignored over WebSocket.
+- Two requests using different backends at the same time could swap backends.
+- The spending limit for remote models was never applied.
+- Past sessions were never saved.
+- The installed package could not be imported outside a checkout.
+- The Go terminal app could not read the result of a debate. The Rust one showed every vote as zero.
+
+### Removed
+- The Control room tab and image generation in the web page. Their endpoints remain.
+- The interactive article, slides and old screenshots, which described behaviour the code no longer has.
+
+## [0.2.x] - Development history
 
 ### Security audit fixes (2026-11-06)
 - `POST /api/models/pull/{model_name}` now requires the shared `X-API-Key` when `AICONGRESS_API_KEY` is set.
