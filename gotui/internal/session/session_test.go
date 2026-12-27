@@ -22,7 +22,7 @@ func isolateConfig(t *testing.T) string {
 func TestDefaultsMatchTheDocumentedServiceDefaults(t *testing.T) {
 	defaults := Defaults()
 	if defaults.BaseURL != "http://127.0.0.1:8000" {
-		t.Errorf("BaseURL = %q, want http://127.0.0.1:8000 (run_server.py's default)", defaults.BaseURL)
+		t.Errorf("BaseURL = %q, want http://127.0.0.1:8000 (ai-congress serve's default)", defaults.BaseURL)
 	}
 	if defaults.Port != 8000 {
 		t.Errorf("Port = %d, want 8000", defaults.Port)
@@ -130,8 +130,8 @@ func TestServerArgsCarryNoCredential(t *testing.T) {
 		}
 	}
 
-	// The documented target must be the module run_server.py serves.
-	if !strings.Contains(joined, "src.ai_congress.api.main:app") {
+	// The documented target must be the module ai-congress serve serves.
+	if !strings.Contains(joined, "ai_congress.api.main:app") {
 		t.Errorf("argv %q does not point at the app module", joined)
 	}
 	// reload must stay off: the reloader forks a process that outlives Stop().

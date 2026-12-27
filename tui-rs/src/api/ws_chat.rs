@@ -55,14 +55,17 @@ pub struct WsChatEvent {
     pub status: Option<String>,
     pub response: Option<String>,
     pub confidence: Option<f64>,
-    pub semantic_confidence: Option<f64>,
     pub vote_breakdown: Option<serde_json::Value>,
     pub semantic_vote: Option<serde_json::Value>,
     pub personalities: Option<Vec<serde_json::Value>>,
     pub data: Option<serde_json::Value>,
-    // 4.4.1: verdict + mode arrive on final_answer for deliberation
     pub mode: Option<String>,
-    pub verdict: Option<String>,
+    // On a ballot, that member's vote. On the final frame, what the winning side voted for, how firmly, and the count ("4-1").
+    pub decision: Option<String>,
+    pub outcome: Option<String>,
+    pub division: Option<String>,
+    // The title of the round now running.
+    pub title: Option<String>,
 }
 
 pub struct WsChatClient {

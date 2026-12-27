@@ -50,7 +50,7 @@ func run() error {
 		baseURL     = flag.String("base-url", "", "alias for --server")
 		apiKey      = flag.String("api-key", "", "shared secret sent as X-API-Key (env: "+session.EnvAPIKey+")")
 		port        = flag.Int("port", 0, "port for the service started with --start-service")
-		startSvc    = flag.Bool("start-service", false, "start the repo's own API (python -m uvicorn src.ai_congress.api.main:app) before connecting")
+		startSvc    = flag.Bool("start-service", false, "start the repo's own API (python -m uvicorn ai_congress.api.main:app) before connecting")
 		projectRoot = flag.String("project-root", "", "AI Congress checkout used to start the service (default: this binary's repo)")
 
 		oracleUser    = flag.String("oracle-user", "", "Oracle user for the started service (env: "+session.EnvOracleUsername+")")
@@ -276,7 +276,7 @@ func looksLikeAICongress(dir string) bool {
 	if dir == "" {
 		return false
 	}
-	if _, err := os.Stat(filepath.Join(dir, "run_server.py")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "src", "ai_congress", "api", "main.py")); err != nil {
 		return false
 	}
 	if _, err := os.Stat(filepath.Join(dir, "src", "ai_congress", "api", "main.py")); err != nil {

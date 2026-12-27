@@ -163,7 +163,7 @@ func fakeService(t *testing.T) *api.Client {
 			_, _ = w.Write([]byte(`{"breaker_open_count":1,"circuit_breakers":{"qwen3.5:9b":{"state":"OPEN"}},
 				"recent_runs":[{"query":"q","status":"complete"}]}`))
 		case "/api/chat":
-			_, _ = w.Write([]byte(`{"mode":"multi_model","final_answer":"Yes, carefully.","confidence":0.82,
+			_, _ = w.Write([]byte(`{"mode":"multi_model","final_answer":"Yes, carefully.","agreement":0.82,
 				"vote_breakdown":{
 				  "yes":{"original":"Yes.","original_weight":0.5,"weight":2.4,"votes":[0.5],"models":["qwen3.5:9b"]},
 				  "no":{"original":"No.","original_weight":0.5,"weight":1.1,"votes":[0.5],"models":["gemma4:latest"]}
@@ -247,7 +247,7 @@ func TestRunActionAskPrintsTheVerdict(t *testing.T) {
 
 	rendered := out.String()
 	for _, want := range []string{
-		"Yes, carefully.", "confidence", "82%", "consensus",
+		"Yes, carefully.", "agreement", "69%", "agreement",
 		"winner", "qwen3.5:9b", "votes", "Yes.", "No.",
 	} {
 		if !strings.Contains(rendered, want) {

@@ -64,8 +64,12 @@ type Council struct {
 	Semantic *api.SemanticVote
 
 	FinalAnswer string
-	Confidence  float64
-	AgentsUsed  []string
+	// Decision, Outcome and Division are the count in words: "No", "majority", "4-1".
+	Decision   string
+	Outcome    string
+	Division   string
+	Confidence float64
+	AgentsUsed []string
 
 	// Phase is the human-readable line the service sent with its start frame.
 	Phase string
@@ -114,6 +118,14 @@ func (c *Council) Apply(event api.StreamEvent) {
 	case "start":
 		c.Phase = event.Message
 
+	case "round":
+		c.Phase = event.Title
+
+	case "ballot":
+		if index := c.memberIndex(event.Name); index >= 0 {
+			c.Members[index].Detail = voteDetail(event.Decision)
+		}
+
 	case "status_init":
 		for _, personality := range event.Personalities {
 			index := c.memberIndex(personality.Name)
@@ -129,14 +141,20 @@ func (c *Council) Apply(event api.StreamEvent) {
 		}
 		switch {
 		case strings.Contains(strings.ToLower(event.Status), "generat"):
+			// A member who already spoke is starting its next statement.
+			if c.Members[index].Status != MemberGenerating {
+				c.Members[index].Response = ""
+			}
 			c.Members[index].Status = MemberGenerating
 		case strings.Contains(strings.ToLower(event.Status), "complete"):
 			c.Members[index].Status = MemberComplete
+		case strings.Contains(strings.ToLower(event.Status), "fail"):
+			c.Members[index].Status = MemberFailed
 		}
 		if event.Response != "" {
 			c.Members[index].Response = event.Response
 		}
-		c.Members[index].Detail = event.Status
+		c.Members[index].Detail = ""
 
 	case "chunk":
 		index := c.memberIndex(event.Name)
@@ -163,6 +181,9 @@ func (c *Council) Apply(event api.StreamEvent) {
 		c.Done = true
 		c.FinalAnswer = event.Content
 		c.Confidence = event.Confidence
+		c.Decision = event.Decision
+		c.Outcome = event.Outcome
+		c.Division = event.Division
 		if event.Mode != "" {
 			c.Mode = event.Mode
 		}
@@ -206,6 +227,13 @@ func (c *Council) Apply(event api.StreamEvent) {
 			}
 		}
 	}
+}
+
+func voteDetail(vote string) string {
+	if vote == "" {
+		return "no clear vote"
+	}
+	return "votes " + vote
 }
 
 // Completed counts the members that produced a response.
@@ -256,9 +284,8 @@ type Tally struct {
 
 // Tallies ranks the vote groups, heaviest first.
 //
-// The service keys vote_breakdown by response text, so the rows are labelled by
-// the models that pooled into each group -- that is what a reader wants to
-// know -- and fall back to the answer text when the service named no model.
+// Rows are labelled by what the group voted for, then by its members when the
+// service found no clear vote, then by the answer text.
 //
 // Ties are broken by label so the order is stable: an unstable sort would make
 // the tally jitter between renders.
@@ -290,9 +317,11 @@ func (c *Council) Tallies() []Tally {
 	return rows
 }
 
-// tallyLabel names a vote group: the models that agreed, or the answer itself
-// when the service reported no model names.
+// tallyLabel names a vote group.
 func tallyLabel(group api.VoteGroup) string {
+	if group.Decision != "" {
+		return oneLine(group.Decision)
+	}
 	if models := strings.Join(group.Models, " + "); strings.TrimSpace(models) != "" {
 		return models
 	}
@@ -486,14 +515,18 @@ func VerdictRows(council *Council, width int) string {
 		return ""
 	}
 	var out strings.Builder
+	if council.Decision != "" {
+		out.WriteString(Stat("decision", oneLine(council.Decision)))
+		out.WriteString("\n")
+		out.WriteString(Stat("count", strings.TrimSpace(council.Outcome+" "+council.Division)))
+		out.WriteString("\n")
+	}
 	out.WriteString(Stat("mode", council.Mode))
 	out.WriteString("\n")
 	out.WriteString(Stat("members", strconv.Itoa(len(council.Members))+
 		" ("+strconv.Itoa(council.Completed())+" responded)"))
 	out.WriteString("\n")
-	out.WriteString(Stat("confidence", Percent(council.Confidence)))
-	out.WriteString("\n")
-	out.WriteString(Stat("consensus", Percent(council.ConsensusShare())))
+	out.WriteString(Stat("agreement", Percent(council.ConsensusShare())))
 	if winner := council.Winner(); winner != "" {
 		out.WriteString("\n")
 		out.WriteString(Stat("winner", winner))

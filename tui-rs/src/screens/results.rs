@@ -87,7 +87,7 @@ impl ResultsScreen {
                 md.push_str("\n\n");
 
                 md.push_str(&format!(
-                    "**Confidence:** {:.1}%\n\n",
+                    "**Agreement:** {:.0}%\n\n",
                     confidence * 100.0
                 ));
 
@@ -96,9 +96,9 @@ impl ResultsScreen {
                         md.push_str("## Vote Breakdown\n\n");
                         for (model, weight) in obj {
                             md.push_str(&format!(
-                                "- **{}**: {:.3}\n",
+                                "- **{}**: {:.0}%\n",
                                 model,
-                                weight.as_f64().unwrap_or(0.0)
+                                weight.as_f64().unwrap_or(0.0) * 100.0
                             ));
                         }
                         md.push('\n');

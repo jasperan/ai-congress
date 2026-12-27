@@ -604,7 +604,7 @@ func explain(err error) error {
 		return nil
 	}
 	if errors.Is(err, api.ErrUnreachable) {
-		return errors.New(err.Error() + " - start the service (python run_server.py), then choose Reconnect")
+		return errors.New(err.Error() + " - start the service (ai-congress serve), then choose Reconnect")
 	}
 	return err
 }

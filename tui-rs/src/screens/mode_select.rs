@@ -50,7 +50,7 @@ impl ModeSelectScreen {
             sim_topic: Input::new("Should AI systems be regulated by federal law?".to_string()),
             sim_agents: 10,
             sim_ticks: 100,
-            focus_idx: 0,
+            focus_idx: 1, // the question: typing works straight away
             error_msg: None,
         }
     }

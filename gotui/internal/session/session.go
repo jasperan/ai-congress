@@ -24,7 +24,7 @@ import (
 )
 
 // Environment variables the service reads, matched to .env.example and
-// run_server.py.
+// ai-congress serve.
 const (
 	EnvOraclePassword = "ORACLE_PASSWORD"
 	EnvOracleUsername = "ORACLE_USER"
@@ -171,8 +171,8 @@ func ServerEnv(s Settings, oraclePassword, apiKey string) []string {
 // PythonFor returns the interpreter the service should be started with.
 //
 // The repo ships a .venv with FastAPI, uvicorn and websockets installed, and
-// run_server.py documents the module path; preferring the venv means the Go
-// front-end works on a checkout that was set up with ./startup.sh and does not
+// ai-congress serve documents the module path; preferring the venv means the Go
+// front-end works on a checkout that was set up with uv sync and does not
 // silently pick up a system interpreter that lacks the dependencies.
 func PythonFor(projectRoot string) string {
 	candidates := []string{
@@ -193,12 +193,12 @@ func PythonFor(projectRoot string) string {
 // /proc/<pid>/cmdline is world readable, so a secret in argv would leak it to
 // every user on the box regardless of file permissions.
 //
-// The module path is run_server.py's own target. reload is deliberately NOT
+// The module path is ai-congress serve's own target. reload is deliberately NOT
 // enabled: the reloader forks a second process, which would survive Stop() and
 // hold the port.
 func ServerArgs(python string, port int) []string {
 	return []string{
-		python, "-m", "uvicorn", "src.ai_congress.api.main:app",
+		python, "-m", "uvicorn", "ai_congress.api.main:app",
 		"--host", "127.0.0.1",
 		"--port", strconv.Itoa(port),
 	}
@@ -223,7 +223,7 @@ func (s *Server) Stop() {
 func (s *Server) Stderr() string { return s.stderr.String() }
 
 // LaunchServer starts the repo's own API, using the interface the repo already
-// documents (src.ai_congress.api.main:app via uvicorn) rather than
+// documents (ai_congress.api.main:app via uvicorn) rather than
 // reimplementing it.
 func LaunchServer(ctx context.Context, projectRoot string, port int, env []string) (*Server, error) {
 	argv := ServerArgs(PythonFor(projectRoot), port)

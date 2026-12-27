@@ -9,7 +9,7 @@
 package api
 
 // DefaultBaseURL is where the AI Congress service listens by default
-// (run_server.py: AI_CONGRESS_PORT defaults to 8000).
+// (ai-congress serve: AI_CONGRESS_PORT defaults to 8000).
 const DefaultBaseURL = "http://127.0.0.1:8000"
 
 // HealthResponse is GET /health.
@@ -104,6 +104,8 @@ type Cluster struct {
 // running service, and against voting_engine.py:weighted_majority_vote, which
 // builds exactly these five fields.
 type VoteGroup struct {
+	// Decision is what the group voted for, in its members' own words.
+	Decision string `json:"decision"`
 	// Original is the representative response text for the group: the
 	// highest-weight member's text.
 	Original string `json:"original"`
@@ -136,6 +138,9 @@ type SemanticVote struct {
 // keys decode to their zero value, which the UI treats as "not reported".
 type CouncilResult struct {
 	Mode             string               `json:"mode"`
+	Decision         string               `json:"decision"`
+	Outcome          string               `json:"outcome"`
+	Division         string               `json:"division"`
 	FinalAnswer      string               `json:"final_answer"`
 	Confidence       float64              `json:"confidence"`
 	VoteBreakdown    map[string]VoteGroup `json:"vote_breakdown"`
@@ -146,7 +151,7 @@ type CouncilResult struct {
 	AgentsUsed       []string             `json:"agents_used"`
 	Triad            string               `json:"triad"`
 	DissentReport    map[string]any       `json:"dissent_report"`
-	Verdict          map[string]any       `json:"verdict"`
+	Verdict          string               `json:"verdict"`
 	ContextSources   []map[string]any     `json:"context_sources"`
 	Sources          []map[string]any     `json:"sources"`
 	WebSearchResults []map[string]any     `json:"web_search_results"`
@@ -231,17 +236,25 @@ type StreamEvent struct {
 	// full response in the same envelope as the status.
 	Response string `json:"response"`
 
+	// round: its title
+	Title string `json:"title"`
+
 	// status_init
 	Personalities []PersonalityStatus `json:"personalities"`
 
 	// final_answer
-	Confidence         float64              `json:"confidence"`
-	SemanticConfidence float64              `json:"semantic_confidence"`
-	VoteBreakdown      map[string]VoteGroup `json:"vote_breakdown"`
-	SemanticVote       *SemanticVote        `json:"semantic_vote"`
-	Mode               string               `json:"mode"`
-	Verdict            map[string]any       `json:"verdict"`
-	Data               *VerdictData         `json:"data"`
+	Confidence    float64              `json:"confidence"`
+	VoteBreakdown map[string]VoteGroup `json:"vote_breakdown"`
+	SemanticVote  *SemanticVote        `json:"semantic_vote"`
+	Mode          string               `json:"mode"`
+	Verdict       string               `json:"verdict"`
+	// On a ballot frame Decision is that member's vote. On the final frame it
+	// is what the winning side voted for, Outcome how firmly
+	// (unanimous, majority, plurality, split, no_quorum), Division "4-1".
+	Decision string       `json:"decision"`
+	Outcome  string       `json:"outcome"`
+	Division string       `json:"division"`
+	Data     *VerdictData `json:"data"`
 }
 
 // PersonalityStatus is one entry of a status_init frame.

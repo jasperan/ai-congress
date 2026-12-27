@@ -14,7 +14,7 @@ import (
 // AICONGRESS_E2E_URL points at a running service, so `go test ./...` stays
 // hermetic:
 //
-//	python run_server.py &
+//	ai-congress serve &
 //	AICONGRESS_E2E_URL=http://127.0.0.1:8000 AICONGRESS_E2E_MODEL=smollm2:135m \
 //	  go test ./internal/api/ -run E2E -v
 //

@@ -22,35 +22,37 @@ pub fn draw_vote_tracker(f: &mut Frame, area: Rect, data: &VoteTrackerData) {
 
     let mut lines: Vec<Line> = Vec::new();
 
-    // Line 1: Tally
-    let pending = data
-        .total_agents
-        .saturating_sub((data.yea + data.nay + data.abstain) as usize);
-    lines.push(Line::from(vec![
-        Span::styled("YEA: ", Style::default().fg(theme::MUTED)),
-        Span::styled(
-            format!("{}", data.yea),
-            Style::default()
-                .fg(theme::SUCCESS)
-                .add_modifier(Modifier::BOLD),
-        ),
-        Span::styled("  NAY: ", Style::default().fg(theme::MUTED)),
-        Span::styled(
-            format!("{}", data.nay),
-            Style::default()
-                .fg(theme::ERROR)
-                .add_modifier(Modifier::BOLD),
-        ),
-        Span::styled("  ABSTAIN: ", Style::default().fg(theme::MUTED)),
-        Span::styled(
-            format!("{}", data.abstain),
-            Style::default().fg(theme::WARNING),
-        ),
-        Span::styled(
-            format!("  PENDING: {}", pending),
-            Style::default().fg(theme::MUTED),
-        ),
-    ]));
+    // Yea and nay belong to the simulation; a council votes in its own words.
+    if data.total_agents > 0 {
+        let pending = data
+            .total_agents
+            .saturating_sub((data.yea + data.nay + data.abstain) as usize);
+        lines.push(Line::from(vec![
+            Span::styled("YEA: ", Style::default().fg(theme::MUTED)),
+            Span::styled(
+                format!("{}", data.yea),
+                Style::default()
+                    .fg(theme::SUCCESS)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled("  NAY: ", Style::default().fg(theme::MUTED)),
+            Span::styled(
+                format!("{}", data.nay),
+                Style::default()
+                    .fg(theme::ERROR)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled("  ABSTAIN: ", Style::default().fg(theme::MUTED)),
+            Span::styled(
+                format!("{}", data.abstain),
+                Style::default().fg(theme::WARNING),
+            ),
+            Span::styled(
+                format!("  PENDING: {}", pending),
+                Style::default().fg(theme::MUTED),
+            ),
+        ]));
+    }
 
     // Line 2: Per-agent votes
     if !data.per_agent_votes.is_empty() {
@@ -72,11 +74,11 @@ pub fn draw_vote_tracker(f: &mut Frame, area: Rect, data: &VoteTrackerData) {
 
     // Confidence bar (for chat mode)
     if let Some(conf) = data.confidence {
-        let bar_width = inner.width.saturating_sub(15) as usize;
+        let bar_width = inner.width.saturating_sub(17) as usize;
         let filled = (conf / 100.0 * bar_width as f64).round() as usize;
         let empty = bar_width.saturating_sub(filled);
         lines.push(Line::from(vec![
-            Span::styled("Confidence: ", Style::default().fg(theme::MUTED)),
+            Span::styled("Agreement: ", Style::default().fg(theme::MUTED)),
             Span::styled(
                 "█".repeat(filled),
                 Style::default().fg(theme::SUCCESS),
@@ -86,7 +88,7 @@ pub fn draw_vote_tracker(f: &mut Frame, area: Rect, data: &VoteTrackerData) {
                 Style::default().fg(theme::DIM),
             ),
             Span::styled(
-                format!(" {:.1}%", conf),
+                format!(" {:.0}%", conf),
                 Style::default().fg(theme::INFO),
             ),
         ]));
@@ -107,7 +109,7 @@ pub fn draw_vote_tracker(f: &mut Frame, area: Rect, data: &VoteTrackerData) {
                     Style::default().fg(theme::PRIMARY),
                 ),
                 Span::styled(
-                    format!(" {:.2}", weight),
+                    format!(" {:.0}%", weight * 100.0),
                     Style::default().fg(theme::MUTED),
                 ),
             ]));

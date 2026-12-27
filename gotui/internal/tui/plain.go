@@ -240,6 +240,9 @@ func runAsk(ctx context.Context, client *api.Client, req ActionRequest, out io.W
 		return writeJSON(out, result)
 	}
 
+	if result.Decision != "" {
+		fmt.Fprintf(out, "%s  (%s %s)\n\n", oneLine(result.Decision), result.Outcome, result.Division)
+	}
 	fmt.Fprintln(out, result.FinalAnswer)
 	fmt.Fprintln(out)
 
@@ -269,8 +272,7 @@ func runAsk(ctx context.Context, client *api.Client, req ActionRequest, out io.W
 		}
 	}
 	fmt.Fprintln(out)
-	fmt.Fprintf(out, "confidence   %s\n", Percent(result.Confidence))
-	fmt.Fprintf(out, "consensus    %s\n", Percent(council.ConsensusShare()))
+	fmt.Fprintf(out, "agreement    %s\n", Percent(council.ConsensusShare()))
 	if winner := council.Winner(); winner != "" {
 		fmt.Fprintf(out, "winner       %s\n", winner)
 	}

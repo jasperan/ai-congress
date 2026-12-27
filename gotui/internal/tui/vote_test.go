@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -435,12 +436,11 @@ func TestTranscriptRowsShowsResponsesAndSilence(t *testing.T) {
 func TestVerdictRowsSummarisesTheRun(t *testing.T) {
 	council := NewCouncil("Should AI be regulated?", api.ModeDeliberation, []string{"a"})
 	council.Done = true
-	council.Confidence = 0.9
 	council.VoteBreakdown = map[string]api.VoteGroup{"a": voteGroup(1, "a")}
 	council.Rounds = []api.Round{{Name: "opening"}}
 
 	rendered := VerdictRows(council, 100)
-	for _, want := range []string{"mode", "deliberation", "confidence", "90%", "winner", "rounds"} {
+	for _, want := range []string{"mode", "deliberation", "agreement", "100%", "winner", "rounds"} {
 		if !strings.Contains(rendered, want) {
 			t.Errorf("verdict is missing %q:\n%s", want, rendered)
 		}
@@ -532,5 +532,42 @@ func TestWrapLinesWrapsAndPreservesWords(t *testing.T) {
 	}
 	if wrapLines("", 20) != "" {
 		t.Error("wrapLines(empty) is not empty")
+	}
+}
+
+// The frames of a debate as the service sends them, including a verdict that is
+// a plain string: decoding it as an object used to lose the whole final frame.
+func TestDebateFramesDecodeAndCount(t *testing.T) {
+	council := NewCouncil("q", api.ModeDeliberation, []string{"a", "b"})
+	for _, raw := range []string{
+		`{"type":"round","index":0,"title":"Opening statements"}`,
+		`{"type":"status_update","name":"a","status":"Generating..."}`,
+		`{"type":"chunk","name":"a","content":"first"}`,
+		`{"type":"status_update","name":"a","status":"Complete","response":"first"}`,
+		`{"type":"status_update","name":"a","status":"Generating..."}`,
+		`{"type":"chunk","name":"a","content":"second"}`,
+		`{"type":"ballot","name":"a","decision":"No"}`,
+		`{"type":"status_update","name":"b","status":"Failed"}`,
+		`{"type":"final_answer","content":"No.","verdict":"majority","decision":"No","outcome":"majority","division":"4-1",
+		  "vote_breakdown":{"no":{"decision":"No","weight":4,"models":["a"]},"yes":{"decision":"Yes","weight":1,"models":["c"]}}}`,
+	} {
+		var event api.StreamEvent
+		if err := json.Unmarshal([]byte(raw), &event); err != nil {
+			t.Fatalf("%s: %v", raw, err)
+		}
+		council.Apply(event)
+	}
+	if got := council.Members[0].Response; got != "second" {
+		t.Errorf("a new statement should replace the last one, got %q", got)
+	}
+	if council.Members[1].Status != MemberFailed {
+		t.Errorf("b should have failed, is %s", council.Members[1].Status.Label())
+	}
+	rows := council.Tallies()
+	if len(rows) != 2 || rows[0].Name != "No" || rows[0].Votes != 4 {
+		t.Errorf("tally = %+v", rows)
+	}
+	if text := VerdictRows(council, 100); !strings.Contains(text, "majority 4-1") {
+		t.Errorf("the count is missing from %q", text)
 	}
 }

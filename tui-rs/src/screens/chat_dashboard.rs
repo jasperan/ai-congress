@@ -59,6 +59,25 @@ impl ModelStream {
     }
 }
 
+/// Each side's share of the vote, by what it voted for. The service sends a
+/// record per side; the screens draw one number per name.
+fn tally(breakdown: &serde_json::Value) -> serde_json::Value {
+    let Some(sides) = breakdown.as_object() else {
+        return serde_json::Value::Null;
+    };
+    let weight = |side: &serde_json::Value| side["weight"].as_f64().unwrap_or(0.0);
+    let total: f64 = sides.values().map(weight).sum();
+    sides
+        .iter()
+        .map(|(key, side)| {
+            let name = side["decision"].as_str().unwrap_or(key).to_string();
+            let share = if total > 0.0 { weight(side) / total } else { 0.0 };
+            (name, serde_json::json!(share))
+        })
+        .collect::<serde_json::Map<_, _>>()
+        .into()
+}
+
 // ── ChatDashboardScreen ────────────────────────────────────────────────────────
 
 const THROUGHPUT_BUCKETS: usize = 60;
@@ -149,10 +168,54 @@ impl ChatDashboardScreen {
                         .model_streams
                         .entry(name.clone())
                         .or_insert_with(|| ModelStream::new(name.clone()));
-                    stream.active = true;
-                    if let Some(status) = &event.status {
-                        stream.tokens = status.clone();
+                    match event.status.as_deref().map(|s| s.trim_end_matches('.')) {
+                        Some("Generating") => {
+                            // A new statement replaces the one from the last round.
+                            stream.tokens.clear();
+                            stream.active = true;
+                            stream.complete = false;
+                        }
+                        Some("Complete") => {
+                            stream.active = false;
+                            stream.complete = true;
+                            if let Some(text) = &event.response {
+                                stream.last_response = text.clone();
+                            }
+                        }
+                        Some("Failed") => {
+                            stream.active = false;
+                            stream.complete = true;
+                            stream.last_response = "No answer.".to_string();
+                        }
+                        _ => {}
                     }
+                }
+            }
+
+            "round" => {
+                if let Some(title) = &event.title {
+                    self.feed.push(FeedEntryData {
+                        tick_or_index: idx,
+                        agent_name: "Chair".to_string(),
+                        party: None,
+                        content: title.clone(),
+                        entry_type: FeedEntryType::System,
+                        timestamp: now,
+                    });
+                }
+            }
+
+            "ballot" => {
+                if let Some(name) = &event.name {
+                    let vote = event.decision.as_deref().unwrap_or("no clear vote");
+                    self.feed.push(FeedEntryData {
+                        tick_or_index: idx,
+                        agent_name: name.clone(),
+                        party: None,
+                        content: format!("Votes {vote}"),
+                        entry_type: FeedEntryType::ModelResponse,
+                        timestamp: now,
+                    });
                 }
             }
 
@@ -229,19 +292,16 @@ impl ChatDashboardScreen {
             }
 
             "final_answer" => {
-                // 4.4.1: deliberation verdicts arrive as structured text —
-                // prefer the full verdict over the plain final answer.
-                self.final_answer = event
-                    .verdict
-                    .clone()
-                    .or_else(|| event.response.clone())
-                    .or_else(|| event.content.clone())
-                    .or_else(|| event.message.clone());
-                self.confidence = event.confidence.or(event.semantic_confidence);
-                self.vote_breakdown = event
-                    .vote_breakdown
-                    .clone()
-                    .or_else(|| event.semantic_vote.clone());
+                let answer = event.content.clone().unwrap_or_default();
+                self.final_answer = Some(match (&event.decision, &event.division) {
+                    (Some(decision), Some(division)) => {
+                        let outcome = event.outcome.as_deref().unwrap_or("counted");
+                        format!("{decision}  ({outcome} {division})\n\n{answer}")
+                    }
+                    _ => answer,
+                });
+                self.confidence = event.confidence;
+                self.vote_breakdown = event.vote_breakdown.as_ref().map(tally);
 
                 let summary = self
                     .final_answer
@@ -757,7 +817,7 @@ impl ChatDashboardScreen {
             yea: 0,
             nay: 0,
             abstain: 0,
-            total_agents: self.model_order.len(),
+            total_agents: 0,
             per_agent_votes: Vec::new(),
             persuasion_edges: Vec::new(),
             result: self.final_answer.as_ref().map(|a| {
@@ -767,5 +827,19 @@ impl ChatDashboardScreen {
             confidence: self.confidence.map(|c| c * 100.0),
             vote_breakdown: breakdown,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tally_names_sides_by_decision() {
+        let frame = serde_json::json!({
+            "no": {"decision": "No", "weight": 4.0, "models": ["a", "b", "c", "d"]},
+            "yes": {"decision": "Yes", "weight": 1.0, "models": ["e"]},
+        });
+        assert_eq!(tally(&frame), serde_json::json!({"No": 0.8, "Yes": 0.2}));
     }
 }
