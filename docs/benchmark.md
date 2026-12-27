@@ -60,4 +60,4 @@ The debate here is one round of cross-examination. `ask --debate` runs a longer 
 - **Several protocols are tested at once,** and the intervals are not adjusted for it.
 - **These are school questions with one right answer.** They say nothing about judgement calls, or about large models.
 
-Raw answers, scores and the generated report are in [`benchmarks/runs/2026-12-27-small-models`](../benchmarks/runs/2026-12-27-small-models). The questions come from [GSM8K](https://github.com/openai/grade-school-math) (MIT) and [ARC](https://allenai.org/data/arc) (CC BY-SA 4.0).
+Raw answers, scores and the generated report are in [`benchmarks/runs/2026-12-27-small-models`](../benchmarks/runs/2026-12-27-small-models), and the earlier run is in [`2026-12-27-earlier-instruction`](../benchmarks/runs/2026-12-27-earlier-instruction). The questions come from [GSM8K](https://github.com/openai/grade-school-math) (MIT) and [ARC](https://allenai.org/data/arc) (CC BY-SA 4.0).
