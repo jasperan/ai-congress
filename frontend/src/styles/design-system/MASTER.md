@@ -1,13 +1,14 @@
 # Design system — the chamber
 
-- **Product.** A local council of LLMs that debates a question and returns a
-  weighted verdict, for people who want to see how the ensemble decided.
+- **Product.** Several language models answer one question, their votes are counted,
+  and the dissent stays on the record.
 - **Character.** Deliberate, procedural, a little ceremonial: a marble chamber
   with parchment records and brass fittings.
-- **Moments.** (1) The division tally: each model a seated row with its weight
-  and its vote. (2) The debate transcript as a bound record with numbered rounds.
-- **Signature.** A seated row: one small vertical bar per seat, filled when that
-  member has voted. It repeats in the header, the tally and the control room.
+- **Moments.** (1) The count: benches fill while members speak, then regroup by
+  side. (2) A member who changed its vote: the old vote struck through beside the
+  new one.
+- **Signature.** The hemicycle: one bench per member, brass for the side that
+  carried, ink for dissent. It is the live view, the result and the product mark.
 - **Colour.** One warm neutral ramp plus one brass accent. Status colours appear
   on state only. Brass is reserved for the tally, the leading member and the
   product mark; a second accent is not allowed, so use ink or a border for

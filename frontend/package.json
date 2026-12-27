@@ -1,15 +1,19 @@
 {
   "name": "ai-congress-frontend",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.mjs",
+    "build:site": "vite build --mode site"
   },
   "dependencies": {
-    "svelte": "^4.2.0",
-    "svelte-routing": "^2.4.0"
+    "@fontsource-variable/geist": "^6.0.0",
+    "@fontsource-variable/geist-mono": "^6.0.0",
+    "@fontsource/cinzel": "^6.0.0",
+    "svelte": "^4.2.0"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^3.0.0",

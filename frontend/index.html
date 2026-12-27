@@ -3,21 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AI Congress · Weighted ensemble verdicts</title>
+    <title>AI Congress</title>
+    <script>
+      // Before first paint, so a dark-theme reader never sees a white flash.
+      const theme = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+      document.documentElement.classList.toggle('dark', theme === 'dark')
+    </script>
 
-    <!-- Cinzel (wordmark, verdict) + Geist (interface) + Geist Mono (figures). -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500&family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%20-7%2032%2032%22%3E%3Cpath%20fill%3D%22%23ad915a%22%20d%3D%22M1.00%2016.50A15%2015%200%200%201%203.44%208.30L10.74%2013.61A6%206%200%200%200%2010.00%2016.50ZM4.32%207.09A15%2015%200%200%201%2010.66%202.48L13.45%2011.07A6%206%200%200%200%2011.62%2012.40ZM12.08%202.02A15%2015%200%200%201%2019.92%202.02L17.13%2010.61A6%206%200%200%200%2014.87%2010.61ZM21.34%202.48A15%2015%200%200%201%2027.68%207.09L20.38%2012.40A6%206%200%200%200%2018.55%2011.07Z%22%2F%3E%3Cpath%20fill%3D%22%237d7768%22%20d%3D%22M28.56%208.30A15%2015%200%200%201%2031.00%2016.50L22.00%2016.50A6%206%200%200%200%2021.26%2013.61Z%22%2F%3E%3C%2Fsvg%3E">
 
-    <!-- Favicon: the seated row, flat, ink on parchment -->
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='8' fill='%23f7f4ec'/><rect x='14' y='26' width='6' height='24' rx='2' fill='%237d7361'/><rect x='29' y='14' width='6' height='36' rx='2' fill='%23af925d'/><rect x='44' y='30' width='6' height='20' rx='2' fill='%237d7361'/></svg>">
-
-    <meta name="description" content="AI Congress: a local council of LLMs that debates a question and returns a weighted ensemble verdict">
+    <meta name="description" content="Put one question to several language models, count their votes, and read the dissent.">
     <meta name="theme-color" content="#f7f4ec" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#171511" media="(prefers-color-scheme: dark)">
-    <meta property="og:title" content="AI Congress · Weighted ensemble verdicts">
-    <meta property="og:description" content="A local council of LLMs that debates a question, then returns a weighted verdict with its dissent intact.">
+    <meta property="og:title" content="AI Congress">
+    <meta property="og:description" content="Put one question to several language models, count their votes, and read the dissent.">
     <meta property="og:type" content="website">
   </head>
   <body>

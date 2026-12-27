@@ -56,7 +56,7 @@
                   class="min-w-0 block group"
                 >
                   <p class="text-xs text-ink group-hover:text-brass transition-colors">{item.title}</p>
-                  <p class="text-xs text-ink-2 mt-0.5 leading-relaxed">{item.description}</p>
+                  <p class="text-xs text-ink-2 mt-0.5 leading-relaxed">{item.snippet || item.description}</p>
                 </a>
               </li>
             {/each}

@@ -39,8 +39,8 @@ export default {
         none: 'none',
       },
       fontFamily: {
-        sans: ['Geist', 'Geist Fallback', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        mono: ['Geist Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        sans: ['Geist Variable', 'Geist Fallback', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        mono: ['Geist Mono Variable', 'ui-monospace', 'SFMono-Regular', 'monospace'],
         display: ['Cinzel', 'Georgia', 'serif'],
       },
       transitionTimingFunction: {

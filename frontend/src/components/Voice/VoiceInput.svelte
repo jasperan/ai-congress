@@ -98,7 +98,8 @@
   <button
     on:click={toggleRecording}
     disabled={disabled || isProcessing}
-    class="btn-secondary w-full px-0 {isRecording ? 'border-brass text-brass' : ''}"
+    type="button"
+    class="btn-icon {isRecording ? 'text-brass' : ''}"
     title={isRecording ? 'Stop recording' : 'Start voice input'}
     aria-pressed={isRecording}
     aria-label={isRecording ? 'Stop voice input' : 'Start voice input'}
