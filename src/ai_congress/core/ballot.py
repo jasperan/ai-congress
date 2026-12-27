@@ -2,7 +2,7 @@
 
 Two answers count as the same vote only when they reach the same decision.
 Text similarity is not enough: "Yes, adopt it" and "No, do not adopt it" sit at
-a cosine similarity of 0.94, so grouping by similarity reports a split council
+a cosine similarity of about 0.9, so grouping by similarity reports a split council
 as unanimous. Every voter is therefore asked for an explicit ``VOTE:`` line,
 and only that line is counted.
 
@@ -112,7 +112,10 @@ def _clean(value: str) -> str:
     value = re.sub(r"^#+\s*|[*_`]+|</?\w+>", "", value)
     # A sum shown instead of its result: "102 / 3 = $34" is a vote for $34.
     value = re.sub(r"^.*\d.*[=≈]\s*(?=[^=≈]*\d)", "", value)
-    return value.strip().strip("\"'“”").strip().rstrip(".!;,").strip()
+    value = value.strip().strip("\"'“”").strip().rstrip(".!;,").strip()
+    if value.endswith(")") and "(" not in value and len(value) > 2:
+        value = value[:-1].rstrip()  # "(My vote is VOTE: No)"
+    return value
 
 
 def extract_decision(text: str) -> Optional[str]:

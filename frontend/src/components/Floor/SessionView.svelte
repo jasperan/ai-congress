@@ -67,7 +67,7 @@
   {#if result}
     <div class="split">
       <section aria-labelledby="case-title">
-        <h3 id="case-title" class="section-title">{result.outcome === 'tie' ? 'One side of the tie' : 'The case that carried'}</h3>
+        <h3 id="case-title" class="section-title">{result.outcome === 'tie' ? 'One side of the tie' : result.outcome === 'plurality' ? 'The leading case' : 'The case that carried'}</h3>
         {#if argumentOf(result.final_answer)}
           <Prose text={argumentOf(result.final_answer)} />
         {:else}
