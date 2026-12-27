@@ -26,14 +26,15 @@ BALLOT_INSTRUCTION = (
     "whether. For anything else, vote for one course of action in eight words or fewer."
 )
 
-# At the start of a line in any case, or mid-line when shouted as instructed.
+# "Vote: x" at the start of a line, or VOTE in capitals anywhere. Small models
+# often drop the colon after the capitalised word, or put the vote on the next line.
 _VOTE_RE = re.compile(
-    r"(?:^[^\w\n]*(?i:(?:my\s+|final\s+)?vote)|\bVOTE)[ \t*_]*[:：][ \t*_]*(?P<v>[^\s*_].*)$", re.M
+    r"(?:^[^\w\n]*(?i:(?:my\s+|final\s+)?vote)[ \t*_]*[:：]|\bVOTE\b)[\s*_:：]*(?P<v>[^\s*_:：].*)$", re.M
 )
 _BOXED_RE = re.compile(r"\\boxed\{((?:[^{}]|\{[^{}]*\})+)\}")
 _GSM_RE = re.compile(r"^####\s*(.+)$", re.M)
 _ANSWER_RE = re.compile(
-    r"(?:final answer|the answer|correct answer|answer)\s*(?:is|:)\s*[:*_\s]*(?P<v>[^\n]+)", re.I
+    r"(?:final answer|the answer|correct answer|answer|the vote)\s*(?:is|:)\s*[:*_\s]*(?P<v>[^\n]+)", re.I
 )
 _REASON_RE = re.compile(r",?\s+(?:because|since|based on|given|as|so)\b", re.I)
 _HEDGE_RE = re.compile(
@@ -91,7 +92,7 @@ def extract_decision(text: str) -> Optional[str]:
     votes = [_clean(m.group("v")) for m in _VOTE_RE.finditer(text)]
     votes = [v for v in votes if v and not _PLACEHOLDER_RE.match(v)]
     if votes:
-        return votes[-1]
+        return _trim(votes[-1])
     for pattern in (_BOXED_RE, _GSM_RE):
         found = pattern.findall(text)
         if found:
@@ -109,6 +110,17 @@ def extract_decision(text: str) -> Optional[str]:
     if "\n" not in text and len(text.split()) <= 6:
         return _clean(text) or None
     return None
+
+
+def _trim(vote: str) -> str:
+    """A ballot without the explanation some models append to it."""
+    if vote.lower() in ("yes", "no"):
+        return vote.capitalize()
+    if len(vote.split()) <= 8:
+        return vote
+    first = _clean(re.split(r"(?<=[a-z)])[.;](?=\s)|\s[\u2013\u2014]\s", vote)[0])
+    words = first.split()
+    return first if len(words) <= _MAX_BALLOT_WORDS else " ".join(words[:_MAX_BALLOT_WORDS]) + "..."
 
 
 def strip_vote_line(text: str) -> str:

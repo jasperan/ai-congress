@@ -4,6 +4,8 @@
 
   export let result
 
+  const ONE_VOTE = { multi_request: 'One answer, one vote.', hybrid: 'One answer, one vote.', personality: 'One voice, one vote, all from the same model.' }
+
   $: names = (voters) => voters.map((v) => seatLabel(v)).map((l) => l.title).join(', ')
   $: weighted = new Set(result.weights || []).size > 1
 </script>
@@ -19,7 +21,7 @@
   {/each}
 </ol>
 <p class="meta mt-3">
-  {weighted ? 'Bars show votes weighted by measured accuracy.' : result.mode === 'multi_request' ? 'One answer, one vote.' : 'One model, one vote.'}
+  {weighted ? 'Bars show votes weighted by measured accuracy.' : ONE_VOTE[result.mode] || 'One model, one vote.'}
   Agreement is not proof: models can share a mistake.
 </p>
 

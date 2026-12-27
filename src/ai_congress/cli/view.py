@@ -207,6 +207,7 @@ def print_result(console: Console, result: dict, full: bool = False) -> None:
         cost = [plural(usage["calls"], "model call")]
         if usage["completion_tokens"]:
             cost.append(f"{usage['completion_tokens']:,} tokens written")
-        cost.append(f"{max(1, round(usage['seconds']))}s")
+        seconds = usage["seconds"]
+        cost.append(f"{max(1, round(seconds))}s" if seconds < 90 else f"{seconds / 60:.0f} min")
         blocks += [Text(), Text(", ".join(cost), style=MUTED)]
     console.print(Padding(Group(*blocks), (1, 2)))

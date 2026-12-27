@@ -28,7 +28,7 @@
   onMount(async () => {
     try {
       ;[cast, lists] = await Promise.all([load('/api/personalities'), load('/api/personality-lists')])
-      seated = cast.slice(0, 4)
+      seated = cast.slice(0, 3)
     } catch (e) {
       error = `The cast could not be loaded. ${e.message}`
     }

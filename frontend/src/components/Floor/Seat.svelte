@@ -8,13 +8,14 @@
 
   let expanded = false
   $: side = blocIndex(session, seat.name)
+  $: tied = session.result?.outcome === 'tie'
   $: argument = argumentOf(seat.text)
   $: long = argument.length > 420
   $: latest = seat.votes[seat.votes.length - 1]
   $: status = { waiting: 'Waiting', thinking: 'Reading the question', speaking: 'Speaking' }[seat.state]
 </script>
 
-<article class="seat-card" class:lead={side === 0} class:dissent={side > 0}>
+<article class="seat-card" class:lead={side === 0 && !tied} class:dissent={side > 0 || (side === 0 && tied)}>
   <header>
     <div class="min-w-0">
       <h4>{seat.title}</h4>
@@ -68,7 +69,8 @@
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 2px 16px;
     margin-bottom: 10px;
   }
 
@@ -77,15 +79,10 @@
     overflow-wrap: anywhere;
   }
 
-  h4::first-letter {
-    text-transform: none;
-  }
-
   .vote {
     margin: 0;
     font-size: 14px;
     font-weight: 500;
-    text-align: right;
     overflow-wrap: anywhere;
   }
 

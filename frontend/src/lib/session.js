@@ -104,7 +104,7 @@ export function headline(result) {
   return { decision: result.decision || 'No clear decision', detail: `${detail} ${result.division}${weighted}` }
 }
 
-const VOTE_LINE = /(?:^[^\w\n]*(?:(?:[Mm]y|[Ff]inal)\s+)?(?:[Vv]ote|VOTE)|\bVOTE)[ \t*_]*[:：].*$/gm
+const VOTE_LINE = /(?:^[^\w\n]*(?:(?:[Mm]y|[Ff]inal)\s+)?[Vv]ote[ \t*_]*[:：]|(?:^[^\w\n]*)?\bVOTE\b)[\s*_:：]*.*$/gm
 
 /** The argument without the ballot line that is already shown as a vote. */
 export const argumentOf = (text) => (text || '').replace(VOTE_LINE, '').trim()

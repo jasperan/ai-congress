@@ -161,12 +161,20 @@ def _strip_response(text: str) -> str:
 
 
 def _enforce_word_limit(text: str, limit: int) -> str:
-    """Cut an argument at ``limit`` words, keeping its layout and its vote."""
+    """Shorten an argument well past ``limit`` words, keeping its layout and its vote.
+
+    Half again as long is let through: cutting a closing thought to save a few
+    words loses more than it saves. Longer texts end at a whole sentence.
+    """
     argument = strip_vote_line(text)
     words = list(re.finditer(r"\S+", argument))
-    if len(words) <= limit:
+    if len(words) <= limit * 1.5:
         return text
-    cut = argument[: words[limit - 1].end()] + " [...]"
+    cut = argument[: words[limit - 1].end()]
+    sentence = re.match(r".*[.!?](?=\s|$)", cut, re.S)
+    if sentence and len(sentence.group()) > len(cut) / 2:
+        cut = sentence.group()
+    cut += " [...]"
     decision = extract_decision(text) if argument != (text or "").strip() else None
     return f"{cut}\n\nVOTE: {decision}" if decision else cut
 

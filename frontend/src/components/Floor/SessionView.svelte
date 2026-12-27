@@ -27,6 +27,8 @@
   const ROUND_TITLES = { round1: 'Opening statements', round2: 'Cross-examination', round3: 'Closing statements' }
   const order = (seat) => (blocIndex(session, seat.name) < 0 ? 99 : blocIndex(session, seat.name))
 
+  const duration = (s) => (s < 90 ? `${Math.max(1, Math.round(s))} seconds` : `${Math.round(s / 60)} minutes`)
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(toMarkdown(session))
@@ -78,7 +80,7 @@
         {#if result.ballots}
           <p class="moves">
             {#each moved as s}
-              <span><b>{s.title}</b> moved from {s.votes[0]} to {s.votes[1]}.</span>
+              <span><b>{s.title}</b> changed its vote: <s>{s.votes[0]}</s> {s.votes[1]}</span>
             {:else}
               <span>Nobody changed their vote after the debate.</span>
             {/each}
@@ -153,7 +155,7 @@
     <footer class="foot">
       <p class="meta">
         {#if usage}
-          {usage.calls} model calls{#if usage.completion_tokens}, {usage.completion_tokens.toLocaleString()} tokens written{/if}, {Math.max(1, Math.round(usage.seconds))} seconds
+          {usage.calls} model calls{#if usage.completion_tokens}, {usage.completion_tokens.toLocaleString()} tokens written{/if}, {duration(usage.seconds)}
         {/if}
       </p>
       <button class="btn-secondary" on:click={copy}><Icon name="file" size={14} /> {copied || 'Copy as Markdown'}</button>
