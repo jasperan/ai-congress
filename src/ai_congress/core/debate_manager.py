@@ -8,7 +8,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set
 
-from src.ai_congress.core.semantic_voting import (
+from .semantic_voting import (
     Cluster,
     ModelResponse,
     SemanticVoteResult,

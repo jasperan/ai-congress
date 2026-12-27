@@ -220,3 +220,34 @@ class BargainingSession:
             "duration_s": round(time.monotonic() - start, 2),
             "settled": bool(final_compromise and final_compromise["convergence"] >= self.tolerance),
         }
+
+
+class GenerateAdapter:
+    """Normalize the client's generate() signature.
+
+    ``OllamaClient.generate`` takes ``options={...}`` while mock/pi clients
+    accept ``temperature=``. Prefer the modern kwargs and fall back to the
+    options-dict form for the local Ollama client.
+    """
+    def __init__(self, client: Any):
+        self._c = client
+
+    async def generate(self, *, prompt: str, model: str, stream: bool = False, temperature: float = 0.3):
+        try:
+            return await self._c.generate(prompt=prompt, model=model, stream=stream, temperature=temperature)
+        except (TypeError, AttributeError):
+            try:
+                return await self._c.generate(
+                    model=model, prompt=prompt, options={"temperature": temperature}, stream=stream
+                )
+            except AttributeError:
+                # OpenAI-compatible clients expose chat() with messages instead
+                result = await self._c.chat(
+                    model=model,
+                    messages=[{"role": "user", "content": prompt}],
+                    options={"temperature": temperature},
+                    stream=stream,
+                )
+                if isinstance(result, dict) and "message" in result:
+                    return {"response": result["message"].get("content", "")}
+                return result

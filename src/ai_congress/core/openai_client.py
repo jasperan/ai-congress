@@ -8,11 +8,15 @@ import asyncio
 from typing import Dict, List, Optional, Any
 import logging
 
-from ..utils.logger import debug_action, error_message, truncate_text
-from ..utils.config_loader import load_config
-
 logger = logging.getLogger(__name__)
-config = load_config()
+
+
+def _usage(response) -> Dict[str, int]:
+    """Token counts under the names Ollama uses, so callers read one shape."""
+    usage = getattr(response, "usage", None)
+    if usage is None:
+        return {}
+    return {"prompt_eval_count": usage.prompt_tokens, "eval_count": usage.completion_tokens}
 
 
 class OpenAIClient:
@@ -59,7 +63,7 @@ class OpenAIClient:
         # Reasoning models (deepseek-v4-flash) share one completion budget
         # between thinking and answer — cap it so a runaway chain-of-thought
         # cannot burn unbounded tokens/latency.
-        max_tokens = int(options.get("max_tokens", self.max_tokens))
+        max_tokens = int(options.get("num_predict", self.max_tokens))
         last_error = None
 
         for attempt in range(1, self.max_retries + 1):
@@ -75,18 +79,8 @@ class OpenAIClient:
                 )
                 return {"message": {"content": ""}, "error": "spend_limit"}
             try:
-                prompt_preview = truncate_text(
-                    messages[-1]["content"] if messages else "", 50
-                )
-                debug_action(
-                    "OPENAI_CALL",
-                    model,
-                    f"Initiating chat (attempt {attempt}): {prompt_preview}...",
-                    config.logging.verbosity,
-                )
-
                 if stream:
-                    return self._stream_generator(model, messages, temperature, max_tokens)
+                    return await self._stream_generator(model, messages, temperature, max_tokens)
 
                 response = await self.client.chat.completions.create(
                     model=model,
@@ -100,17 +94,12 @@ class OpenAIClient:
                 # DeepSeek-style reasoning models return their chain-of-thought
                 # in message.reasoning_content (opencode-go / deepseek-v4-flash).
                 reasoning = getattr(message, "reasoning_content", None) or ""
-                debug_action(
-                    "OPENAI_RESPONSE",
-                    model,
-                    f"Generated: {truncate_text(content, 80)}",
-                    config.logging.verbosity,
-                )
 
                 # Return in Ollama-compatible dict shape
                 result = {"message": {"content": content}}
                 if reasoning:
                     result["message"]["reasoning"] = reasoning
+                result.update(_usage(response))
                 return result
 
             except Exception as e:
@@ -123,11 +112,7 @@ class OpenAIClient:
                     )
                     await asyncio.sleep(backoff)
                 else:
-                    error_message(
-                        "OPENAI_ERROR",
-                        model,
-                        f"Chat failed after {self.max_retries} attempts: {str(e)}",
-                    )
+                    logger.warning("chat with %s failed after %d attempts: %s", model, self.max_retries, e)
 
         return {"message": {"content": ""}, "error": str(last_error)}
 
@@ -139,11 +124,15 @@ class OpenAIClient:
             temperature=temperature,
             max_tokens=max_tokens or self.max_tokens,
             stream=True,
+            stream_options={"include_usage": True},
         )
 
         async def _chunks():
             async for chunk in stream:
                 if not chunk.choices:
+                    counters = _usage(chunk)
+                    if counters:
+                        yield {"message": {"content": ""}, **counters}
                     continue
                 delta = chunk.choices[0].delta
                 if delta:

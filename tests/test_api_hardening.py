@@ -36,8 +36,6 @@ class TestRateLimiterSpoofing:
 def client():
     from ai_congress.api.main import app
 
-    app.router.on_startup.clear()
-    app.router.on_shutdown.clear()
     return TestClient(app, raise_server_exceptions=False)
 
 
@@ -79,7 +77,7 @@ def test_request_log_redacts_credentials(client, caplog):
 
 
 def test_chat_rag_top_k_never_zero(client, monkeypatch):
-    from ai_congress.api.routes import chat as chat_routes
+    from ai_congress.api import council
 
     seen = []
 
@@ -88,19 +86,19 @@ def test_chat_rag_top_k_never_zero(client, monkeypatch):
             seen.append(top_k)
             return []
 
-    monkeypatch.setattr(chat_routes, "rag_engine", _Rag())
-    monkeypatch.setattr(chat_routes.config.rag, "top_k", 2)
-    monkeypatch.setattr(chat_routes.event_logger, "log", lambda *a, **k: None)
+    monkeypatch.setattr(council, "rag_engine", _Rag())
+    monkeypatch.setattr(council.config.rag, "top_k", 2)
+    monkeypatch.setattr(council.event_logger, "log", lambda *a, **k: None)
 
     async def _noop(*a, **k):
         return None
 
-    monkeypatch.setattr(chat_routes.event_logger, "log_session", _noop)
+    monkeypatch.setattr(council.event_logger, "log_session", _noop)
 
     async def _swarm(**kw):
         return {"final_answer": "x", "confidence": 1.0}
 
-    monkeypatch.setattr(chat_routes.swarm, "multi_model_swarm", _swarm)
+    monkeypatch.setattr(council.swarm, "multi_model_swarm", _swarm)
     resp = client.post("/api/chat", json={
         "prompt": "q", "models": ["m"], "mode": "multi_model",
         "document_ids": ["a", "b", "c", "d", "e"],
@@ -161,7 +159,7 @@ def test_model_pull_requires_api_key_when_enabled(monkeypatch):
 
 
 def _stub_ws_swarm(monkeypatch):
-    from ai_congress.api import main as api_main
+    from ai_congress.api import council
 
     calls = []
 
@@ -172,9 +170,9 @@ def _stub_ws_swarm(monkeypatch):
     async def _noop(*a, **k):
         return None
 
-    monkeypatch.setattr(api_main.swarm, "multi_model_swarm", _swarm)
-    monkeypatch.setattr(api_main.event_logger, "log", lambda *a, **k: None)
-    monkeypatch.setattr(api_main.event_logger, "log_session", _noop)
+    monkeypatch.setattr(council.swarm, "multi_model_swarm", _swarm)
+    monkeypatch.setattr(council.event_logger, "log", lambda *a, **k: None)
+    monkeypatch.setattr(council.event_logger, "log_session", _noop)
     return calls
 
 
@@ -279,19 +277,20 @@ def test_ws_simulation_clamps_tick_count(monkeypatch):
 
 
 def test_ws_chat_rejects_oversized_or_malformed_model_list(monkeypatch):
-    from ai_congress.api.main import MAX_WS_MODELS, app
+    from ai_congress.api.main import app
+    from ai_congress.api.schemas import MAX_MODELS
 
     calls = _stub_ws_swarm(monkeypatch)
     client = _client_from(app, "127.0.0.1")
     with client.websocket_connect("/ws/chat") as ws:
-        for bad in ([f"m{i}" for i in range(MAX_WS_MODELS + 1)], "not-a-list", [1, 2]):
+        for bad in ([f"m{i}" for i in range(MAX_MODELS + 1)], "not-a-list", [1, 2]):
             ws.send_json({"prompt": "p", "models": bad, "mode": "multi_model"})
             types, _ = _ws_drain(ws)
             assert types == ["error"]
         # The socket survives a refusal and still serves a well-formed request.
-        ws.send_json({"prompt": "p", "models": ["m"] * MAX_WS_MODELS, "mode": "multi_model"})
+        ws.send_json({"prompt": "p", "models": ["m"] * MAX_MODELS, "mode": "multi_model"})
         assert _ws_drain(ws)[0][-1] == "end"
-    assert calls == [["m"] * MAX_WS_MODELS]
+    assert calls == [["m"] * MAX_MODELS]
 
 
 def test_transcribe_removes_temp_upload_on_every_exit_path(client, monkeypatch):

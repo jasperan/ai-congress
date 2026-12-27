@@ -110,7 +110,7 @@ def make_orchestrator():
 
     import os
     personality_config = os.path.join(
-        os.path.dirname(__file__), "..", "config", "models_personality.json"
+        os.path.dirname(__file__), "..", "src", "ai_congress", "resources", "models_personality.json"
     )
     personality_loader = ModelPersonalityLoader(personality_config)
 

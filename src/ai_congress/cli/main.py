@@ -1,524 +1,357 @@
-"""
-AI Congress CLI - Command-line interface for LLM swarm
-"""
+"""AI Congress command line."""
 import asyncio
+import json
+import logging
 import os
 import sys
-import typer
+import uuid
+from pathlib import Path
 from typing import List, Optional
+
+import typer
+from dotenv import load_dotenv
 from rich.console import Console
-from rich.panel import Panel
+from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn, TimeRemainingColumn
 from rich.table import Table
-from rich.progress import Progress, SpinnerColumn, TextColumn
-from rich import print as rprint
-from rich.prompt import Prompt, Confirm
 
-import questionary
-
+from .. import __version__
 from ..core.model_registry import ModelRegistry
-from ..core.voting_engine import VotingEngine
+from ..core.observability.debate_replay import DebateReplayManager
+from ..core.negotiation import BargainingSession, GenerateAdapter
+from ..core.spend import SpendGovernor
 from ..core.swarm_orchestrator import SwarmOrchestrator
-from ..core.triads import (
-    TriadError,
-    describe_triad,
-    list_triads,
-    resolve_triad,
-)
+from ..core.triads import TriadError, describe_triad, list_triads, resolve_triad
+from ..core.voting_engine import VotingEngine
 from ..utils.config_loader import load_config
-from ..utils.evals import EVAL_SET, run_evals, summarize, compute_benchmark_update
-from ..core.negotiation import BargainingSession
-from ..tui.theme import PI_THEME, PI_COLORS, EVENT_ICONS
-from ..tui.components import (
-    dynamic_border,
-    startup_banner,
-    model_response_panel,
-    result_panel,
-    status_line,
+from ..utils.paths import resource
+from .view import BRASS, MUTED, LiveCouncil, print_result
+
+load_dotenv(".env")  # before the option defaults below read the environment
+
+app = typer.Typer(
+    help="Put one question to several language models and count their votes.",
+    no_args_is_help=True,
+    add_completion=False,
+    rich_markup_mode=None,
 )
+console = Console(highlight=False)
+errors = Console(stderr=True, highlight=False)
 
-app = typer.Typer()
-console = Console(theme=PI_THEME)
-
-# Initialize components
-config = load_config()
+STARTER_MODELS = ("llama3.2:3b", "qwen2.5:3b", "gemma3:4b")
 
 
-def _default_models() -> List[str]:
-    """Preferred models from config, falling back to a sane default."""
-    pref = config.models.preferred
-    if pref:
-        return list(pref)
-    return ["qwen3.5:9b"]
-model_registry = ModelRegistry(config.ollama)
-voting_engine = VotingEngine()
-swarm = SwarmOrchestrator(
-    model_registry, voting_engine, config.ollama,
-    openai_config=config.openai,
-)
+class Bench:
+    """The objects every command needs, built once per invocation."""
+
+    def __init__(self):
+        self.config = load_config()
+        self.registry = ModelRegistry(self.config.ollama)
+        self.swarm = SwarmOrchestrator(
+            self.registry, VotingEngine(), self.config.ollama,
+            openai_config=self.config.openai, pi_config=self.config.pi,
+        )
+        budget = SpendGovernor(
+            self.config.security.max_cloud_calls_per_run, self.config.security.max_cloud_calls_per_session,
+        )
+        for client in (self.swarm.openai_client, self.swarm.pi_client):
+            if client is not None:
+                client.spend_governor = budget
+
+    async def installed(self) -> List[str]:
+        """Installed model names; exits with the fix when Ollama is unreachable."""
+        if not await self.registry.ollama_client.health_check():
+            fail(
+                f"Ollama is not answering at {self.config.ollama.base_url}.\n"
+                "Start it with `ollama serve`, or set OLLAMA_BASE_URL."
+            )
+        models = [m["name"] for m in await self.registry.list_available_models()]
+        await self.registry.load_benchmark_weights(resource("models_benchmark.json"))
+        return models
+
+    async def council(self, requested: List[str], backend: str) -> List[str]:
+        """The models to seat: those asked for, or a sensible set of what is installed."""
+        if backend != "ollama":
+            if requested:
+                return requested
+            if backend == "pi":
+                return self.swarm.pi_models
+            fail("Name the remote models to seat, for example -m gpt-5-mini -m gpt-5.")
+        installed = await self.installed()
+        if requested:
+            missing = [m for m in requested if m not in installed and f"{m}:latest" not in installed]
+            if missing:
+                fail(
+                    f"Not installed: {', '.join(missing)}\n"
+                    + "\n".join(f"  ollama pull {m}" for m in missing)
+                )
+            return requested
+        seats = self.registry.suggest_council()
+        if len(seats) < 2:
+            fail(
+                "A council needs at least two models. Pull a few small ones from different families:\n"
+                + "\n".join(f"  ollama pull {m}" for m in STARTER_MODELS)
+            )
+        return seats
+
+
+def fail(message: str) -> None:
+    errors.print(f"[red]{message}[/red]")
+    raise typer.Exit(1)
+
+
+def _show_version(value: bool) -> None:
+    if value:
+        print(f"ai-congress {__version__}")
+        raise typer.Exit()
 
 
 @app.callback()
-def callback():
-    """AI Congress - LLM Swarm with Ensemble Decision Making"""
-    pass
+def main(
+    verbose: bool = typer.Option(False, "--verbose", "-v", help="Show log output."),
+    version: bool = typer.Option(False, "--version", callback=_show_version, is_eager=True, help="Show the version."),
+):
+    logging.basicConfig(level=logging.INFO if verbose else logging.CRITICAL, stream=sys.stderr)
 
-
-# Move async functions OUT of the commands so they can be reused
-async def run_chat_logic(prompt, models, mode, temperature, stream, verbose, personalities, reasoning, inference_backend="ollama", triad=None):
-    try:
-        # Apply the chosen inference backend
-        swarm.inference_backend = inference_backend
-
-        # Load model weights
-        await model_registry.load_benchmark_weights("config/models_benchmark.json")
-
-        # --triad is sugar for deliberation mode with the triad's agents
-        triad_agents = None
-        if triad:
-            try:
-                available = [
-                    m.get("name") for m in await model_registry.list_available_models()
-                ]
-                triad_agents = resolve_triad(
-                    triad,
-                    fallback_model=config.agents.base_model,
-                    available_models=available or None,
-                )
-                mode = "deliberation"
-                info = describe_triad(triad)
-                console.print(
-                    f"[pi.accent]triad[/pi.accent] "
-                    f"[pi.dim]{triad}[/pi.dim]: {info['description']}"
-                )
-                console.print(
-                    "[pi.dim]members: "
-                    + ", ".join(f"{a['role']}@{a['model']}" for a in triad_agents)
-                    + "[/pi.dim]"
-                )
-            except TriadError as exc:
-                console.print(f"[pi.error]{exc}[/pi.error]")
-                return
-
-        if stream and mode != "deliberation":
-            # Streaming mode
-            dynamic_border(console, "streaming", style="pi.border")
-            console.print(f"[pi.accent]Streaming individual responses...[/pi.accent]")
-            await stream_chat(prompt, models, mode, temperature, verbose, personalities, reasoning)
-        else:
-            # Non-streaming
-            with Progress(
-                SpinnerColumn(),
-                TextColumn("[progress.description]{task.description}"),
-                console=console,
-                disable=not verbose
-            ) as progress:
-                task_label = (
-                    f"[{PI_COLORS['cyan']}]Deliberating across {len(triad_agents)} members...[/]"
-                    if triad_agents else
-                    f"[{PI_COLORS['cyan']}]Querying models...[/]"
-                )
-                task = progress.add_task(task_label, total=None)
-
-                if mode == "deliberation":
-                    if triad_agents is None:
-                        # Allow --mode deliberation without a triad: build agents
-                        # from --model list with neutral role prompts.
-                        if not models:
-                            console.print("[pi.error]deliberation needs --triad or at least 2 models via -m[/pi.error]")
-                            return
-                        triad_agents = [
-                            {
-                                "role": f"member_{i+1}",
-                                "name": f"member_{i+1}@{m}",
-                                "model": m,
-                                "system_prompt": (
-                                    f"You are council member {i+1}. Offer an independent analysis "
-                                    "of the user's question. Be concrete and flag what you're unsure about."
-                                ),
-                            }
-                            for i, m in enumerate(models)
-                        ]
-                    result = await swarm.deliberation_swarm(
-                        agents=triad_agents,
-                        prompt=prompt,
-                        temperature=temperature,
-                    )
-                elif mode == "multi_model":
-                    result = await swarm.multi_model_swarm(models=models, prompt=prompt, temperature=temperature, reasoning_mode=reasoning)
-                elif mode == "multi_request":
-                    result = await swarm.multi_request_swarm(model=models[0] if models else _default_models()[0], prompt=prompt, temperature=temperature)
-                elif mode == "hybrid":
-                    result = await swarm.hybrid_swarm(models=models, prompt=prompt, temperature=temperature, stream=stream)
-                elif mode == "personality":
-                    # Load personalities
-                    import json
-                    if os.path.exists("config/personalities.json"):
-                        with open("config/personalities.json", 'r') as f:
-                            all_personalities = json.load(f)
-                    else:
-                        console.print("[pi.error]Error: config/personalities.json not found[/pi.error]")
-                        return
-
-                    if personalities:
-                         selected = [p for p in all_personalities if p['name'] in personalities]
-                    else:
-                         selected = all_personalities[:4]
-
-                    result = await swarm.personality_swarm(personalities=selected, prompt=prompt, base_model=config.agents.base_model, temperature=temperature)
-                else:
-                    console.print(f"[pi.error]Unsupported mode: {mode}[/pi.error]")
-                    return
-
-                progress.update(task, completed=True)
-
-            # Display results
-            if result.get('final_answer', '').startswith("Error"):
-                console.print(f"[pi.error]{result.get('final_answer')}[/pi.error]")
-                return
-
-            # Deliberation mode has a richer verdict that LEADS with what the
-            # council couldn't resolve -- print it verbatim and return.
-            if result.get('mode') == 'deliberation':
-                dynamic_border(console, "deliberation verdict", style="pi.border")
-                console.print(result.get('verdict') or result.get('final_answer', ''))
-                dynamic_border(console, style="pi.border.dim")
-                return
-
-            if verbose:
-                dynamic_border(console, "model responses", style="pi.border.dim")
-                for response in result.get('responses', []):
-                    if response['success']:
-                        model_response_panel(
-                            console,
-                            model_name=response['model'],
-                            response=response['response'][:200] + "..." if len(response['response']) > 200 else response['response'],
-                        )
-
-            # Final answer
-            result_panel(
-                console,
-                answer=result['final_answer'],
-                confidence=result.get('confidence', 0),
-            )
-
-    except Exception as e:
-        console.print(f"[pi.error]Error: {e}[/pi.error]")
-
-async def stream_chat(prompt, models, mode, temperature, verbose, personalities=None, reasoning=None):
-    """Stream individual responses in real-time"""
-    from rich.live import Live
-    # Placeholder -- keep existing stream_chat logic if present.
-    # The original was a stub (pass), so provide a basic streaming impl.
-    pass
 
 @app.command()
-def chat(
-    prompt: str = typer.Argument(..., help="The prompt to send to the swarm"),
-    models: List[str] = typer.Option(["qwen3.5:9b", "gemma3:4b"], "--model", "-m", help="Models to use in swarm"),
-    personalities: List[str] = typer.Option([], "--personality", "-p", help="Personalities to use in personality mode"),
-    mode: str = typer.Option("multi_model", "--mode", help="Swarm mode: multi_model, multi_request, hybrid, personality, deliberation"),
-    temperature: float = typer.Option(0.7, "--temp", "-t", help="Temperature for models"),
-    stream: bool = typer.Option(False, "--stream", "-s", help="Stream responses in real-time"),
-    verbose: bool = typer.Option(False, "--verbose", "-v", help="Verbose output"),
-    reasoning: Optional[str] = typer.Option(None, "--reasoning", "-r", help="Reasoning mode: cot, react"),
-    backend: str = typer.Option("ollama", "--backend", "-b", help="Inference backend: ollama, pi, openai"),
-    triad: Optional[str] = typer.Option(None, "--triad", help="Run a 3-member deliberation. Use --triad list to see available names"),
+def ask(
+    question: str = typer.Argument(..., help="The question. Use - to read it from stdin."),
+    model: List[str] = typer.Option([], "--model", "-m", help="A model to seat. Repeat it. Default: one per installed family."),
+    debate: bool = typer.Option(False, "--debate", "-d", help="Let the models argue before the final vote."),
+    triad: Optional[str] = typer.Option(None, "--triad", help="Debate between three contrasting roles. See `triads`."),
+    samples: int = typer.Option(0, "--samples", help="Ask one model this many times instead of several models once."),
+    evidence: bool = typer.Option(False, "--evidence", help="Ground the debate in web search results."),
+    temperature: float = typer.Option(0.7, "--temperature", "-t", min=0.0, max=2.0),
+    backend: str = typer.Option("ollama", "--backend", "-b", help="ollama, openai, or pi."),
+    full: bool = typer.Option(False, "--full", "-f", help="Print every model's complete answer."),
+    as_json: bool = typer.Option(False, "--json", help="Print the full record as JSON."),
 ):
-    """Interactive chat with LLM swarm"""
-    if triad == "list":
-        names = list_triads()
-        console.print("[pi.accent]Available triads:[/pi.accent]")
-        for name in names:
-            info = describe_triad(name)
-            console.print(f"  [pi.dim]{name}[/pi.dim]: {info['description']}")
-        return
-    asyncio.run(run_chat_logic(prompt, models, mode, temperature, stream, verbose, personalities, reasoning, inference_backend=backend, triad=triad))
+    """Ask the council a question."""
+    if question == "-":
+        question = sys.stdin.read()
+    question = question.strip()
+    if not question:
+        fail("The question is empty.")
+
+    async def run() -> dict:
+        bench = Bench()
+        try:
+            swarm = bench.swarm.using(backend)
+        except ValueError as exc:
+            fail(str(exc))
+        if triad:
+            installed = await bench.installed() if backend == "ollama" else []
+            seats = list(model) or bench.registry.suggest_council() or await bench.council([], backend)
+            try:
+                agents = resolve_triad(triad, available_models=installed or None, council=seats)
+            except TriadError as exc:
+                fail(str(exc))
+        else:
+            seats = await bench.council(list(model), backend)
+            agents = [
+                {
+                    "role": f"member_{i}", "name": f"member_{i}@{m}", "model": m,
+                    "system_prompt": f"You are council member {i}. Give your own analysis and say what you are unsure about.",
+                }
+                for i, m in enumerate(seats, 1)
+            ]
+        if (debate or triad) and len(agents) < 2:
+            fail("A debate needs at least two models.")
+
+        names = [a["name"] for a in agents] if debate or triad else seats
+        view = LiveCouncil(Console(quiet=True) if as_json else console, [] if samples else names)
+        emit = view if view.live else None
+        with view:
+            if samples:
+                temperatures = [temperature] * samples
+                return await swarm.multi_request_swarm(seats[0], question, temperatures, emit=emit)
+            if debate or triad:
+                return await swarm.deliberation_swarm(agents, question, temperature, evidence=evidence or None, emit=emit)
+            return await swarm.multi_model_swarm(seats, question, temperature=temperature, emit=emit)
+
+    try:
+        result = asyncio.run(run())
+    except KeyboardInterrupt:
+        errors.print("Adjourned.")
+        raise typer.Exit(130)
+    if result["outcome"] != "no_vote":
+        # The same record the web page lists.
+        DebateReplayManager().save_debate(str(uuid.uuid4()), {"query": question, **result})
+    if as_json:
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    else:
+        print_result(console, result, full=full)
+    if result["outcome"] == "no_vote":
+        raise typer.Exit(1)
+
+
+@app.command()
+def models():
+    """List installed models and who would be seated by default."""
+
+    async def run() -> None:
+        bench = Bench()
+        installed = await bench.installed()
+        if not installed:
+            fail("No models installed. Try:\n" + "\n".join(f"  ollama pull {m}" for m in STARTER_MODELS))
+        seated = bench.registry.suggest_council()
+        table = Table(box=None, padding=(0, 2, 0, 0), header_style=MUTED)
+        table.add_column("")
+        table.add_column("Model")
+        table.add_column("Size", justify="right")
+        table.add_column("Measured accuracy", justify="right")
+        for name in installed:
+            size = (bench.registry.models_cache[name].get("size") or 0) / 1e9
+            measured = name in bench.registry.measured
+            table.add_row(
+                f"[{BRASS}]■[/]" if name in seated else "", name, f"{size:.1f} GB" if size else "",
+                f"{bench.registry.get_model_weight(name):.0%}" if measured else f"[{MUTED}]not measured[/]",
+            )
+        console.print(table)
+        console.print(f"\n[{BRASS}]■[/] seated when you do not pass -m", style=MUTED)
+
+    asyncio.run(run())
 
 
 @app.command()
 def triads():
-    """List all available deliberation triads"""
-    names = list_triads()
-    dynamic_border(console, "deliberation triads", style="pi.border")
-    for name in names:
+    """List the three-role panels for `ask --triad`."""
+    table = Table(box=None, padding=(0, 2, 0, 0), header_style=MUTED)
+    table.add_column("Triad", style=BRASS, no_wrap=True)
+    table.add_column("Roles")
+    table.add_column("For", style=MUTED)
+    for name in list_triads():
         info = describe_triad(name)
-        roles = " + ".join(info["roles"])
-        console.print(f"  [{PI_COLORS['cyan']}]{name}[/] [pi.dim]({roles})[/pi.dim]")
-        console.print(f"    [pi.dim]{info['description']}[/pi.dim]")
-    dynamic_border(console, style="pi.border.dim")
+        table.add_row(name, ", ".join(info["roles"]), info["description"])
+    console.print(table)
+
 
 @app.command()
-def models():
-    """List available models (Ollama + OpenAI if configured)"""
-    async def list_models():
+def bench(
+    model: List[str] = typer.Option([], "--model", "-m", help="A model to measure. Default: the default council."),
+    questions: Path = typer.Option(Path("benchmarks/questions.jsonl"), "--questions", help="JSONL question file."),
+    limit: Optional[int] = typer.Option(None, "--limit", "-n", help="Use only the first N questions."),
+    out: Path = typer.Option(Path("benchmarks/runs/latest"), "--out", "-o", help="Folder for samples and report."),
+    concurrency: int = typer.Option(4, "--concurrency", "-c", min=1),
+    score_only: bool = typer.Option(False, "--score-only", help="Re-score saved samples without calling a model."),
+    save_weights: bool = typer.Option(False, "--save-weights", help="Use the measured accuracies as voting weights."),
+):
+    """Measure whether your council beats its best member at equal cost.
+
+    Interrupt it at any time; the same command resumes where it stopped.
+    """
+    from ..bench import Samples, collect, load_questions, report, score, weights_from, write_run
+
+    if not questions.is_file():
+        fail(f"No question file at {questions}. Run from a checkout, or pass --questions.")
+    items = load_questions(questions, limit)
+    samples = Samples(out / "samples.jsonl")
+
+    async def run() -> List[str]:
+        setup = Bench()
+        seats = await setup.council(list(model), "ollama")
+        with Progress(
+            TextColumn("{task.description}"), BarColumn(complete_style=BRASS), MofNCompleteColumn(),
+            TimeRemainingColumn(), console=errors,
+        ) as progress:
+            tasks: dict = {}
+
+            def advance(phase: str, done: int, total: int) -> None:
+                if phase not in tasks:
+                    tasks[phase] = progress.add_task(phase, total=total)
+                progress.update(tasks[phase], completed=done)
+
+            await collect(setup.swarm, items, seats, samples, concurrency=concurrency, progress=advance)
+        return seats
+
+    if score_only:
+        seats = list(model) or list(dict.fromkeys(m for phase, _, m, _ in samples.rows if phase == "solo"))
+    else:
         try:
-            available = await model_registry.list_available_models()
+            seats = asyncio.run(run())
+        except KeyboardInterrupt:
+            fail(f"Stopped. {len(samples.rows)} answers are saved in {samples.path}; run the same command to resume.")
+        except RuntimeError as exc:
+            fail(f"{exc}\n{len(samples.rows)} answers are saved in {samples.path}; run the same command to resume.")
+    try:
+        summary = score(items, seats, samples)
+    except ValueError as exc:
+        fail(str(exc))
+    write_run(out, summary, {})
+    print(report(summary))
+    if save_weights:
+        table = Path("config/models_benchmark.json")
+        table.parent.mkdir(exist_ok=True)
+        current = json.loads(Path(resource("models_benchmark.json")).read_text())
+        table.write_text(json.dumps({**current, **weights_from(summary)}, indent=2) + "\n")
+        console.print(f"\nVoting weights saved to {table}.", style=MUTED)
 
-            dynamic_border(console, "available models", style="pi.border")
 
-            table = Table(
-                show_header=True,
-                header_style=f"bold {PI_COLORS['md_heading']}",
-                border_style=PI_COLORS["dark_gray"],
-            )
-            table.add_column("Name", style=PI_COLORS["cyan"])
-            table.add_column("Backend", style=PI_COLORS["accent"])
-            table.add_column("Size (GB)", style=PI_COLORS["thinking_high"], justify="right")
-            table.add_column("Weight", style=PI_COLORS["yellow"], justify="right")
-
-            for model in available:
-                size_gb = f"{model['size'] / (1024**3):.1f}" if model['size'] else "N/A"
-                weight = f"{model_registry.get_model_weight(model['name']):.2f}"
-                table.add_row(model['name'], "ollama", size_gb, weight)
-
-            # Show OpenAI model if configured
-            if swarm.openai_client is not None:
-                table.add_row(
-                    config.openai.model or "remote",
-                    "openai",
-                    "N/A",
-                    "N/A",
-                )
-
-            # Show pi backend models (deepseek-v4-flash via opencode-go)
-            if config.pi.enabled:
-                table.add_row(config.pi.model, "pi", "N/A", "N/A")
-                table.add_row(
-                    f"{len(config.pi.preferred_models)} pi models available",
-                    "pi",
-                    "cloud",
-                    "cloud",
-                )
-
-            console.print(table)
-
-            dynamic_border(console, style="pi.border.dim")
-        except Exception as e:
-            console.print(f"[pi.error]Error listing models: {e}[/pi.error]")
-    asyncio.run(list_models())
-
-@app.command("eval")
-def eval_command(
-    models_opt: Optional[str] = typer.Option(None, "--model", "-m", help="Comma-separated models to evaluate (default: all live models)"),
-    update_benchmark: bool = typer.Option(False, "--update-benchmark", help="Fold results back into config/models_benchmark.json (3.5.6)"),
-    question_ids: Optional[str] = typer.Option(None, "--questions", help="Comma-separated eval question ids (default: full set)"),
+@app.command()
+def negotiate(
+    question: str = typer.Argument(..., help="The question to negotiate."),
+    model: List[str] = typer.Option([], "--model", "-m", help="A model to seat. Repeat it."),
+    rounds: int = typer.Option(3, "--rounds", min=1, max=5),
+    priority: Optional[str] = typer.Option(None, "--priority", help="What matters, most important first: cost,safety,speed"),
 ):
-    """Run the offline eval harness over live models (3.5.6).
+    """Look for a compromise instead of a winner."""
 
-    Scores each model on the curated question set with semantic similarity
-    and writes data/evals/eval_report.json. Optionally updates the benchmark
-    table so weights reflect measured accuracy, not stale hand-tuning.
-    """
-    async def run():
-        available = await model_registry.list_available_models()
-        live = [m["name"] for m in available]
-        if models_opt:
-            requested = [m.strip() for m in models_opt.split(",") if m.strip()]
-        else:
-            requested = live or _default_models()
-        missing = [m for m in requested if m not in live]
-        if missing:
-            console.print(f"[pi.warn]Models not in the live catalog (skipped): {', '.join(missing)}[/pi.warn]")
-        models = [m for m in requested if m in live] or requested
-
-        console.print(f"[bold]Running eval harness over {len(models)} models × {len(EVAL_SET)} questions…[/bold]")
-        report = await run_evals(swarm.ollama_client, models)
-        console.print(summarize(report))
-
-        if update_benchmark:
-            updates = compute_benchmark_update(report)
-            console.print(f"[pi.success]Benchmark updated for {len(updates)} models.[/pi.success]")
-            for model, u in updates.items():
-                console.print(f"  {model}: {u['old']:.3f} -> {u['new']:.3f}")
-        else:
-            console.print("[pi.dim]Use --update-benchmark to fold these scores into models_benchmark.json.[/pi.dim]")
-
-    asyncio.run(run())
-
-
-@app.command("bargain")
-def bargain_command(
-    question: str = typer.Argument(..., help="The high-stakes question to negotiate"),
-    models_opt: Optional[str] = typer.Option(None, "--model", "-m", help="Comma-separated models to negotiate with (default: preferred models)"),
-    max_rounds: int = typer.Option(3, "--rounds", help="Max bargaining rounds (1-5)"),
-    priority: Optional[str] = typer.Option(None, "--priority", help="Comma-separated priority labels, e.g. 'cost,safety,speed' (mission utility weights)"),
-):
-    """Mediator-guided bargaining consensus for high-stakes questions (3.2.7).
-
-    Models propose positions, a deterministic mediator blends them by
-    utility, and insistence decays each round until convergence or the
-    round cap — opt-in per request, more deliberative than a vote.
-    """
-    async def run():
-        from ..core.negotiation import BargainingSession
-        from ..utils.evals import _AdaptedClient  # reuse the signature-normalizing adapter
-
-        available = await model_registry.list_available_models()
-        live = [m["name"] for m in available]
-        if models_opt:
-            requested = [m.strip() for m in models_opt.split(",") if m.strip()]
-        else:
-            requested = _default_models()
-        models = [m for m in requested if m in live] or requested
-        agents = [{"name": f"member_{i}", "model": m} for i, m in enumerate(models, 1)]
-
-        priority_weights = {}
-        if priority:
-            for i, label in enumerate(priority.split(",")):
-                priority_weights[label.strip()] = max(0.1, 1.0 - i * 0.2)
-
+    async def run() -> dict:
+        setup = Bench()
+        seats = await setup.council(list(model), "ollama")
+        labels = [p.strip() for p in (priority or "").split(",") if p.strip()]
         session = BargainingSession(
-            client=_AdaptedClient(swarm.ollama_client),
-            priority_weights=priority_weights,
-            max_rounds=max_rounds,
+            client=GenerateAdapter(setup.swarm.ollama_client),
+            priority_weights={label: max(0.1, 1.0 - i * 0.2) for i, label in enumerate(labels)},
+            max_rounds=rounds,
         )
-        console.print(f"[bold]Bargaining over {len(agents)} members…[/bold]")
-        result = await session.negotiate(agents, question)
+        with errors.status("Negotiating"):
+            return await session.negotiate([{"name": f"member_{i}", "model": m} for i, m in enumerate(seats, 1)], question)
 
-        compromise = result["consensus"] or {}
-        console.print(Panel(
-            compromise.get("text", "(no consensus)"),
-            title="Mediated Compromise",
-            border_style="pi.border",
-        ))
-        console.print(f"Convergence: {compromise.get('convergence', 0):.2f}  "
-                      f"Settled: {'yes' if result['settled'] else 'no (round cap reached)'}  "
-                      f"({result['duration_s']}s)")
-        for i, r in enumerate(result["rounds"], 1):
-            console.print(f"[pi.dim]Round {i}: {len(r['proposals'])} proposals -> convergence {r['compromise']['convergence']:.2f}[/pi.dim]")
-
-    asyncio.run(run())
+    result = asyncio.run(run())
+    compromise = result["consensus"] or {}
+    if not compromise.get("text"):
+        fail("The members did not reach a position.")
+    console.print(compromise["text"])
+    settled = "settled" if result["settled"] else "round limit reached"
+    console.print(f"\n{settled} after {len(result['rounds'])} rounds, {result['duration_s']}s", style=MUTED)
 
 
 @app.command()
-def pull(model_name: str = typer.Argument(..., help="Name of model to pull")):
-    """Pull a model from Ollama library"""
-    async def pull_model():
-        try:
-            with console.status(
-                f"[{PI_COLORS['cyan']}]Pulling {model_name}...[/]"
-            ):
-                success = await model_registry.pull_model(model_name)
-            if success:
-                console.print(f"[pi.success]Successfully pulled {model_name}[/pi.success]")
-            else:
-                console.print(f"[pi.error]Failed to pull {model_name}[/pi.error]")
-        except Exception as e:
-            console.print(f"[pi.error]Error: {e}[/pi.error]")
-    asyncio.run(pull_model())
+def serve(
+    host: str = typer.Option(os.environ.get("AI_CONGRESS_HOST", "127.0.0.1"), "--host"),
+    port: int = typer.Option(int(os.environ.get("AI_CONGRESS_PORT", "8000")), "--port", "-p"),
+    reload: bool = typer.Option(False, "--reload", help="Restart on code changes."),
+):
+    """Run the API and the web interface."""
+    import uvicorn
+
+    if host not in ("127.0.0.1", "localhost", "::1") and not os.environ.get("AICONGRESS_API_KEY"):
+        errors.print("[yellow]Anyone who can reach this address can run your models. Set AICONGRESS_API_KEY to protect write routes.[/yellow]")
+    console.print(f"AI Congress on http://{host}:{port}")
+    verbose = logging.getLogger().level <= logging.INFO
+    if not verbose:
+        logging.getLogger().setLevel(logging.WARNING)
+    uvicorn.run(
+        "ai_congress.api.main:app", host=host, port=port, reload=reload,
+        log_level="info" if verbose else "warning", access_log=verbose,
+    )
 
 
-def print_header():
-    os.system('cls' if os.name == 'nt' else 'clear')
-    startup_banner(console)
+@app.command()
+def pull(model: str = typer.Argument(..., help="Name in the Ollama library.")):
+    """Install a model."""
 
+    async def run() -> bool:
+        setup = Bench()
+        await setup.installed()
+        with errors.status(f"Pulling {model}"):
+            return await setup.registry.pull_model(model)
 
-def interactive_menu():
-    while True:
-        print_header()
+    if not asyncio.run(run()):
+        fail(f"Could not pull {model}.")
+    console.print(f"{model} is installed.")
 
-        status_line(console, mode="interactive", models_count=2, temperature=0.7)
-        console.print()
-
-        choices = [
-            questionary.Choice("Start Swarm Chat", value="chat"),
-            questionary.Choice("List Available Models", value="models"),
-            questionary.Choice("Pull New Model", value="pull"),
-            questionary.Separator(),
-            questionary.Choice("Exit", value="exit")
-        ]
-
-        choice = questionary.select(
-            "Select Activity:",
-            choices=choices,
-            use_arrow_keys=True
-        ).ask()
-
-        if choice == "exit":
-            dynamic_border(console, "goodbye", style="pi.border")
-            sys.exit(0)
-
-        elif choice == "models":
-            models()
-            input("\nPress Enter to continue...")
-
-        elif choice == "pull":
-            model_name = Prompt.ask(
-                f"[{PI_COLORS['accent']}]Enter model name to pull (e.g., gemma3)[/]"
-            )
-            pull(model_name)
-            input("\nPress Enter to continue...")
-
-        elif choice == "chat":
-            # Interactive chat config
-            dynamic_border(console, "new chat", style="pi.border")
-            prompt = Prompt.ask(f"\n[{PI_COLORS['green']}]Enter your prompt[/]")
-
-            # Inference backend selection: local Ollama, pi (deepseek-v4-flash
-            # via opencode-go), or a generic OpenAI-compatible endpoint.
-            backend_choices = [
-                questionary.Choice("Ollama (local models, default)", value="ollama"),
-            ]
-            if config.pi.enabled:
-                pi_label = f"pi (opencode-go: {config.pi.model})"
-                backend_choices.append(questionary.Choice(pi_label, value="pi"))
-            if swarm.openai_client is not None:
-                openai_label = f"OpenAI-compatible ({config.openai.model or 'remote'})"
-                backend_choices.append(
-                    questionary.Choice(openai_label, value="openai")
-                )
-            inference_backend = questionary.select(
-                "Select Inference Backend:", choices=backend_choices
-            ).ask()
-
-            modes = [
-                questionary.Choice("Multi-Model (Default)", value="multi_model"),
-                questionary.Choice("Multi-Request (Temperature sampling)", value="multi_request"),
-                questionary.Choice("Hybrid (Ensemble)", value="hybrid"),
-                questionary.Choice("Personality Swarm", value="personality")
-            ]
-
-            mode = questionary.select("Select Swarm Mode:", choices=modes).ask()
-
-            stream = Confirm.ask("Stream responses?", default=True)
-
-            # Pick agent labels based on backend
-            if inference_backend == "openai":
-                openai_model = config.openai.model or "gpt"
-                models_list = [f"{openai_model}:agent-1", f"{openai_model}:agent-2"]
-            elif inference_backend == "pi":
-                # pi backend: the configured deepseek model is used for every
-                # "agent" slot (distinct labels, same remote model).
-                models_list = [f"{config.pi.model}:agent-1", f"{config.pi.model}:agent-2"]
-            else:
-                models_list = _default_models()
-            if mode == "multi_model":
-                 # Maybe ask for models?
-                 pass
-
-            backend_label = {
-                "openai": "openai",
-                "pi": f"pi ({config.pi.model})",
-            }.get(inference_backend, "ollama")
-            console.print(f"[pi.dim]Running swarm in {mode} mode via {backend_label}...[/pi.dim]")
-            dynamic_border(console, "swarm executing", style="pi.border.dim")
-
-            asyncio.run(run_chat_logic(
-                prompt=prompt,
-                models=models_list,
-                mode=mode,
-                temperature=0.7,
-                stream=stream,
-                verbose=True,
-                personalities=[],
-                reasoning=None,
-                inference_backend=inference_backend,
-            ))
-
-            input("\nPress Enter to continue...")
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        app()
-    else:
-        interactive_menu()
+    app()

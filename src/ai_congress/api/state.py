@@ -20,7 +20,9 @@ from ..datalake.connection import OraclePoolManager
 from ..datalake.logger import EventLogger
 from ..integrations.embeddings import get_embedding_generator
 from ..core.precedent.precedent_store import PrecedentStore
+from ..core.observability.debate_replay import DebateReplayManager
 from ..utils.config_loader import load_config
+from ..utils.paths import data_dir, resource
 from .security import SecurityContext
 
 logger = logging.getLogger(__name__)
@@ -48,11 +50,17 @@ oracle_pool = OraclePoolManager(
     pool_max=config.datalake.pool_max,
 )
 event_logger = EventLogger(oracle_pool)
+replays = DebateReplayManager()
+
+# 4.9.5: every call to a metered backend is budgeted from the first request on.
+for _client in (swarm.pi_client, swarm.openai_client):
+    if _client is not None:
+        _client.spend_governor = security_ctx.governor
 
 # Lazy singletons for optional integrations
 rag_engine = None
-voice_transcriber = None
 web_search_engine = None
+voice_transcriber = None
 web_browser = None
 image_generator = None
 
@@ -63,10 +71,7 @@ enhanced_orchestrator: Optional[EnhancedOrchestrator] = None
 def get_enhanced_orchestrator() -> EnhancedOrchestrator:
     global enhanced_orchestrator
     if enhanced_orchestrator is None:
-        personality_config = os.path.join(
-            os.path.dirname(__file__), "..", "..", "..", "config", "models_personality.json"
-        )
-        personality_loader = ModelPersonalityLoader(personality_config)
+        personality_loader = ModelPersonalityLoader(resource("models_personality.json"))
         enhanced_orchestrator = EnhancedOrchestrator(
             model_registry=model_registry,
             voting_engine=voting_engine,
@@ -77,13 +82,6 @@ def get_enhanced_orchestrator() -> EnhancedOrchestrator:
             intelligence_config=getattr(config, "intelligence", None),
             learning_config=getattr(config, "learning", None),
         )
-
-        # 4.9.5: attach the cloud spend guard to metered clients. Every cloud
-        # call through pi/openai is budgeted per run and per session, so a
-        # runaway enhanced run cannot burn metered tokens.
-        for client in (swarm.pi_client, swarm.openai_client):
-            if client is not None and not hasattr(client, "spend_governor"):
-                client.spend_governor = security_ctx.governor
 
         # Wire precedent store if Oracle is available
         if oracle_pool.is_available:
@@ -112,11 +110,8 @@ def get_elo_tracker():
 
 
 def default_models() -> List[str]:
-    """Preferred models from config, falling back to a sane default."""
-    pref = config.models.preferred
-    if pref:
-        return list(pref)
-    return ["qwen3.5:9b"]
+    """The council for a request that names no models: whatever is installed."""
+    return model_registry.suggest_council() or list(config.models.preferred)
 
 
 def pi_models() -> List[dict]:
@@ -145,7 +140,7 @@ async def load_personalities() -> List[dict]:
     personalities = []
 
     # Load predefined
-    predefined_file = "config/personalities.json"
+    predefined_file = resource("personalities.json")
     if os.path.exists(predefined_file):
         try:
             with open(predefined_file, 'r') as f:
@@ -154,7 +149,7 @@ async def load_personalities() -> List[dict]:
             logger.error(f"Error loading predefined personalities: {e}")
 
     # Load custom
-    custom_file = "personalities/custom_personalities.json"
+    custom_file = data_dir() / "personalities.json"
     if os.path.exists(custom_file):
         try:
             with open(custom_file, 'r') as f:

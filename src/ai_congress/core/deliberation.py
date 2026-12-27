@@ -6,32 +6,40 @@ Round 1: blind independent analysis (400 words max).
 Round 2: cross-examination, each agent must engage >= 2 peers (300 words max).
 Round 3: final crystallization (100 words max).
 
-An optional Problem Restate Gate runs before Round 1, asking every agent to
-restate the question and offer one alternative framing. When >= min_divergent
-agents reframe divergently, a 'question-reframing' warning is attached to the
-output so the user can notice the question itself may be the problem.
+An optional Problem Restate Gate (off by default) runs before Round 1, asking
+every agent to restate the question and offer one alternative framing. When
+>= min_divergent agents restate it in different words, the output carries a
+'question-reframing' warning. The comparison is lexical, so paraphrases trip it.
 
 An optional Dissent Quota fires after Round 1. A consensus detector scores
 pairwise agreement across outputs; when it exceeds a configurable threshold,
-two agents are forced to steelman the strongest opposing view. The steelman
-pass is appended to the final output so hidden disagreement surfaces instead
-of being hidden behind a confident-looking vote.
+two agents are forced to steelman the strongest opposing view. Members read
+that case before they cross-examine each other, and it is appended to the
+output so hidden disagreement is not buried under a confident-looking vote.
+
+Members vote twice: once in Round 1 before hearing anyone, and again in Round 3.
+Peers are shown by role only, never by model name, so nobody defers to a brand.
 """
 from __future__ import annotations
 
 import asyncio
 import logging
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Awaitable, Callable, Dict, List, Optional, Tuple
 
+from .ballot import (
+    BALLOT_INSTRUCTION,
+    extract_decision,
+    group_decisions,
+    strip_vote_line,
+)
 from .consensus_detector import (
     ConsensusReport,
     detect_consensus,
     pick_steelman_targets,
 )
 from .debate.evidence_grounded import EvidenceGroundedDebate
-from .learning.prompt_evolution import PromptEvolution
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +62,7 @@ ROUND1_PROMPT = (
     "Provide your independent analysis of the user's question. "
     "You cannot see other council members yet. Keep it under 400 words. "
     "Be concrete, name the trade-offs you see, and flag anything you are unsure about.\n\n"
-    "User's question:\n{question}"
+    "User's question:\n{question}\n\n" + BALLOT_INSTRUCTION
 )
 
 ROUND2_TEMPLATE = (
@@ -70,8 +78,9 @@ ROUND3_TEMPLATE = (
     "Round 3: final position. Given the debate so far:\n\n{others}\n\n"
     "State your final position in under 100 words. Lead with a concrete "
     "recommendation. End with the single assumption most likely to make "
-    "you wrong.\n\n"
-    "User's question:\n{question}"
+    "you wrong. Change your position only if an argument above gave you a "
+    "reason to, not because others disagree.\n\n"
+    "User's question:\n{question}\n\n" + BALLOT_INSTRUCTION
 )
 
 STEELMAN_TEMPLATE = (
@@ -101,7 +110,7 @@ class DeliberationConfig:
     consensus_threshold: float = 0.7
     pairwise_threshold: float = 0.7
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
-    restate_gate_enabled: bool = True
+    restate_gate_enabled: bool = False
     restate_divergence_min: int = 3
     dissent_quota_enabled: bool = True
     dissent_steelman_count: int = 2
@@ -110,10 +119,14 @@ class DeliberationConfig:
     round3_word_limit: int = 100
     evidence_grounded: bool = False        # 3.3.3: web-search evidence in R1/R3
     evidence_top_results: int = 3
-    prompt_evolution_enabled: bool = True  # 3.5.5: A/B cross-exam template
     engagement_required: bool = True       # 3.3.1: enforce the >=2-peers protocol
     engagement_min_peers: int = 2
     engagement_re_prompt: bool = True      # re-ask non-compliant members once
+
+    @classmethod
+    def from_settings(cls, settings) -> "DeliberationConfig":
+        """Copy the ``deliberation:`` section of the YAML config."""
+        return cls(**{f.name: getattr(settings, f.name, f.default) for f in fields(cls)})
 
 
 @dataclass
@@ -148,10 +161,24 @@ def _strip_response(text: str) -> str:
 
 
 def _enforce_word_limit(text: str, limit: int) -> str:
-    words = text.split()
+    """Cut an argument at ``limit`` words, keeping its layout and its vote."""
+    argument = strip_vote_line(text)
+    words = list(re.finditer(r"\S+", argument))
     if len(words) <= limit:
         return text
-    return " ".join(words[:limit]) + " [...]"
+    cut = argument[: words[limit - 1].end()] + " [...]"
+    decision = extract_decision(text) if argument != (text or "").strip() else None
+    return f"{cut}\n\nVOTE: {decision}" if decision else cut
+
+
+def _alias(agent: AgentSpec) -> str:
+    """How peers see a member: its role, never the model behind it."""
+    name = agent.get("name") or agent.get("role") or agent.get("model") or "member"
+    return name.split("@")[0]
+
+
+def _key(agent: AgentSpec) -> str:
+    return agent.get("name") or agent.get("role") or agent.get("model")
 
 
 ENGAGEMENT_REPROMPT_TEMPLATE = (
@@ -203,7 +230,7 @@ def _check_engagement(
         text = (o.get("response") or "").lower()
         hits: List[str] = []
         for peer in eligible:
-            peer_key = peer.get("name") or peer.get("role") or peer.get("model")
+            peer_key = _key(peer)
             if peer_key == agent_key:
                 continue  # a member cannot engage itself
             for token in _peer_tokens(peer):
@@ -246,10 +273,8 @@ def _count_divergent_restates(restates: List[Dict], threshold: float = 0.55) -> 
     """
     from .consensus_detector import _jaccard, _tokens
     usable = [r for r in restates if r.get("success", True)]
-    texts = [
-        (r.get("restate") or "") + " " + (r.get("alt_framing") or "")
-        for r in usable
-    ]
+    # The alternative framings are asked to differ, so they say nothing here.
+    texts = [r.get("restate") or r.get("alt_framing") or "" for r in usable]
     if len(texts) < 2:
         return 0
     divergent = 0
@@ -271,19 +296,20 @@ class DeliberationOrchestrator:
         query_fn: QueryFn,
         config: Optional[DeliberationConfig] = None,
         evidence_engine=None,
-        prompt_evolution: Optional[PromptEvolution] = None,
+        emit: Callable[[dict], None] = lambda frame: None,
     ):
         self.query_fn = query_fn
         self.config = config or DeliberationConfig()
         self.evidence_engine = evidence_engine
-        self.prompt_evolution = prompt_evolution
-        self.evidence_grounded = EvidenceGroundedDebate() if self.config.evidence_grounded else None
+        self.emit = emit
+        # A request can ask for evidence even when the config default is off, so
+        # the engine, not the flag, decides whether the rounds are grounded.
+        self.evidence_grounded = EvidenceGroundedDebate() if evidence_engine else None
         self._evidence: Dict[str, List[Dict]] = {}   # claim -> search results
-        self._round2_template_id: Optional[str] = None
 
     async def _gather_evidence(self, question: str) -> Dict[str, List[Dict]]:
         """Search once, cache for the whole deliberation (R1 context + R3 check)."""
-        if self._evidence or self.evidence_engine is None:
+        if self._evidence or self.evidence_grounded is None:
             return self._evidence
         try:
             self._evidence = await self.evidence_grounded.search_claims([question], self.evidence_engine)
@@ -316,7 +342,7 @@ class DeliberationOrchestrator:
         result = await self.query_fn(agent, messages, temperature)
         text = _strip_response(result.get("response", ""))
         return {
-            "agent": agent.get("name") or agent.get("role") or agent.get("model"),
+            "agent": _key(agent),
             "role": agent.get("role"),
             "model": agent.get("model"),
             "response": text,
@@ -329,12 +355,36 @@ class DeliberationOrchestrator:
         agents: List[AgentSpec],
         user_prompt_for: Callable[[AgentSpec], str],
         temperature: float,
+        ballot_round: Optional[str] = None,
     ) -> List[Dict]:
-        tasks = [
-            self._ask(a, user_prompt_for(a), temperature)
-            for a in agents
+        async def ask(agent: AgentSpec) -> Dict:
+            output = await self._ask(agent, user_prompt_for(agent), temperature)
+            if ballot_round:
+                output["decision"] = extract_decision(output["response"]) if output["success"] else None
+                if output["success"]:
+                    self.emit({
+                        "type": "ballot", "name": output["agent"],
+                        "round": ballot_round, "decision": output["decision"],
+                    })
+            return output
+
+        return list(await asyncio.gather(*(ask(a) for a in agents)))
+
+    @staticmethod
+    def _transcript(agent: AgentSpec, agents: List[AgentSpec], outputs: List[Dict]) -> str:
+        """What the other members said, attributed by role."""
+        aliases = {_key(a): _alias(a) for a in agents}
+        entries = [
+            f"{aliases.get(o['agent'], o['agent'])}: {o['response']}"
+            for o in outputs
+            if o.get("agent") != _key(agent) and o.get("success")
         ]
-        return await asyncio.gather(*tasks)
+        return "\n\n".join(entries) or "(no peers responded)"
+
+    @staticmethod
+    def _own_words(agent: AgentSpec, outputs: List[Dict]) -> str:
+        own = next((o for o in outputs if o.get("agent") == _key(agent) and o.get("success")), None)
+        return f"\n\nYour own opening statement was:\n{own['response']}" if own else ""
 
     async def run_restate_gate(
         self,
@@ -376,7 +426,7 @@ class DeliberationOrchestrator:
         self, agents: List[AgentSpec], question: str, temperature: float
     ) -> RoundResult:
         prompt = ROUND1_PROMPT.format(question=question)
-        if self.config.evidence_grounded and self.evidence_engine is not None:
+        if self.evidence_grounded is not None:
             await self._gather_evidence(question)
             evidence_block = self._format_evidence(question)
             if evidence_block:
@@ -386,7 +436,7 @@ class DeliberationOrchestrator:
                     "Treat the search evidence above as constrained context: "
                     "use it, but flag where your analysis goes beyond it."
                 )
-        outputs = await self._ask_all(agents, lambda _a: prompt, temperature)
+        outputs = await self._ask_all(agents, lambda _a: prompt, temperature, ballot_round="opening")
         for o in outputs:
             o["response"] = _enforce_word_limit(o.get("response", ""), self.config.round1_word_limit)
         return RoundResult(name="round1", outputs=outputs)
@@ -397,27 +447,16 @@ class DeliberationOrchestrator:
         question: str,
         round1: RoundResult,
         temperature: float,
+        steelman: Optional[RoundResult] = None,
     ) -> RoundResult:
-        # A/B the cross-examination instruction via PromptEvolution (3.5.5).
-        pressure_template = None
-        if self.prompt_evolution is not None:
-            try:
-                pressure_template = self.prompt_evolution.select_template("pressure")
-                self._round2_template_id = pressure_template["id"]
-            except Exception as e:
-                logger.warning("Prompt evolution select failed: %s", e)
+        opposing = "\n\n".join(o["response"] for o in steelman.outputs if o["success"]) if steelman else ""
 
         def build(a: AgentSpec) -> str:
-            agent_key = a.get("name") or a.get("role") or a.get("model")
-            others_entries = [
-                f"{o['agent']} ({o.get('role') or ''}): {o['response']}"
-                for o in round1.outputs
-                if (o.get("agent") != agent_key) and o.get("success")
-            ]
-            others = "\n\n".join(others_entries) or "(no peers responded)"
-            prompt = ROUND2_TEMPLATE.format(others=others, question=question)
-            if pressure_template:
-                prompt = f"{prompt}\n\n{pressure_template['text']}"
+            prompt = ROUND2_TEMPLATE.format(
+                others=self._transcript(a, agents, round1.outputs), question=question,
+            ) + self._own_words(a, round1.outputs)
+            if opposing:
+                prompt = f"{prompt}\n\nThe strongest case against the emerging consensus:\n{opposing}"
             return prompt
         outputs = await self._ask_all(agents, build, temperature)
         for o in outputs:
@@ -444,7 +483,8 @@ class DeliberationOrchestrator:
         name; annotates every output with an ``engagement`` dict and re-prompts
         non-compliant members once when ``engagement_re_prompt`` is on.
         """
-        min_peers = self.config.engagement_min_peers
+        # A member of a two-seat council has one peer to engage, not two.
+        min_peers = min(self.config.engagement_min_peers, len(agents) - 1)
         if not self.config.engagement_required:
             for o in outputs:
                 o["engagement"] = {
@@ -459,7 +499,7 @@ class DeliberationOrchestrator:
         successful_keys = {o.get("agent") for o in round1.outputs if o.get("success")}
         peers = [
             a for a in agents
-            if (a.get("name") or a.get("role") or a.get("model")) in successful_keys
+            if _key(a) in successful_keys
         ]
         if not peers:
             peers = agents
@@ -481,7 +521,7 @@ class DeliberationOrchestrator:
 
         def find_agent(agent_key: str) -> Optional[AgentSpec]:
             for a in agents:
-                if (a.get("name") or a.get("role") or a.get("model")) == agent_key:
+                if _key(a) == agent_key:
                     return a
             return None
 
@@ -491,7 +531,7 @@ class DeliberationOrchestrator:
             agent = find_agent(o.get("agent"))
             if agent is None:
                 continue
-            others = [p for p in peers if (p.get("name") or p.get("role") or p.get("model")) != o.get("agent")]
+            others = [p for p in peers if _key(p) != o.get("agent")]
             peer_names = ", ".join(sorted({tok for p in others for tok in _peer_tokens(p)}))
             if not peer_names:
                 continue
@@ -521,9 +561,10 @@ class DeliberationOrchestrator:
         question: str,
         round2: RoundResult,
         temperature: float,
+        round1: Optional[RoundResult] = None,
     ) -> RoundResult:
         evidence_verification = ""
-        if self.config.evidence_grounded and self._evidence:
+        if self.evidence_grounded is not None and self._evidence:
             evidence_block = self._format_evidence(question)
             if evidence_block:
                 evidence_verification = (
@@ -533,15 +574,11 @@ class DeliberationOrchestrator:
                 )
 
         def build(a: AgentSpec) -> str:
-            agent_key = a.get("name") or a.get("role") or a.get("model")
-            others_entries = [
-                f"{o['agent']} ({o.get('role') or ''}): {o['response']}"
-                for o in round2.outputs
-                if (o.get("agent") != agent_key) and o.get("success")
-            ]
-            others = "\n\n".join(others_entries) or "(no peers responded)"
-            return ROUND3_TEMPLATE.format(others=others, question=question) + evidence_verification
-        outputs = await self._ask_all(agents, build, temperature)
+            prompt = ROUND3_TEMPLATE.format(
+                others=self._transcript(a, agents, round2.outputs), question=question,
+            )
+            return prompt + (self._own_words(a, round1.outputs) if round1 else "") + evidence_verification
+        outputs = await self._ask_all(agents, build, temperature, ballot_round="closing")
         for o in outputs:
             o["response"] = _enforce_word_limit(o.get("response", ""), self.config.round3_word_limit)
 
@@ -553,6 +590,37 @@ class DeliberationOrchestrator:
                     o.get("response", ""), all_evidence
                 )
         return RoundResult(name="round3", outputs=outputs)
+
+    def _opening_consensus(self, spoke: List[Dict]) -> ConsensusReport:
+        """How far the opening statements already agree.
+
+        Measured on the ballots when everyone cast one. Essays on the same
+        question resemble each other whatever they conclude, so text similarity
+        is only the fallback.
+        """
+        decisions = [o.get("decision") for o in spoke]
+        if not all(decisions):
+            return detect_consensus(
+                [o["response"] for o in spoke],
+                consensus_threshold=self.config.consensus_threshold,
+                pairwise_threshold=self.config.pairwise_threshold,
+                embedding_model=self.config.embedding_model,
+            )
+        blocs = group_decisions(decisions)
+        bloc_of = {i: n for n, bloc in enumerate(blocs) for i in bloc}
+        pairs = [
+            (i, j, float(bloc_of[i] == bloc_of[j]))
+            for i in range(len(spoke)) for j in range(i + 1, len(spoke))
+        ]
+        ratio = sum(same for _, _, same in pairs) / len(pairs)
+        return ConsensusReport(
+            agreement_ratio=ratio,
+            mean_similarity=ratio,
+            premature=ratio > self.config.consensus_threshold,
+            method="ballots",
+            pairwise=pairs,
+            outlier_index=min(blocs, key=len)[0],
+        )
 
     async def run_dissent_pass(
         self,
@@ -569,7 +637,9 @@ class DeliberationOrchestrator:
         picks = [p for p in picks if 0 <= p < len(agents)]
         if not picks:
             return None
-        majority_idx = int(max(range(len(texts)), key=lambda k: len(texts[k])))
+        # The majority is the largest opening bloc; its first member speaks for it.
+        blocs = group_decisions([o.get("decision") for o in round1.outputs])
+        majority_idx = max(blocs, key=len)[0]
         outlier_idx = report.outlier_index if report.outlier_index is not None else majority_idx
         majority_txt = texts[majority_idx]
         outlier_txt = texts[outlier_idx]
@@ -612,53 +682,33 @@ class DeliberationOrchestrator:
 
         restate: Optional[RestateGateResult] = None
         if self.config.restate_gate_enabled:
-            logger.info("deliberation: running Problem Restate Gate")
+            self.emit({"type": "round", "name": "restate", "title": "Restating the question"})
             restate = await self.run_restate_gate(agents, question, temperature)
-            if restate.warning:
-                logger.info(f"deliberation: {restate.warning}")
 
-        logger.info("deliberation: Round 1 (independent analysis)")
+        self.emit({"type": "round", "name": "round1", "title": "Opening statements"})
         round1 = await self.run_round1(agents, question, temperature)
 
         dissent_report: Optional[ConsensusReport] = None
         steelman: Optional[RoundResult] = None
         if self.config.dissent_quota_enabled:
-            texts_for_consensus = [o.get("response", "") for o in round1.outputs if o.get("success")]
-            if len(texts_for_consensus) >= 2:
-                dissent_report = detect_consensus(
-                    texts_for_consensus,
-                    consensus_threshold=self.config.consensus_threshold,
-                    pairwise_threshold=self.config.pairwise_threshold,
-                    embedding_model=self.config.embedding_model,
-                )
+            spoke = [o for o in round1.outputs if o.get("success")]
+            if len(spoke) >= 2:
+                dissent_report = self._opening_consensus(spoke)
                 if dissent_report.premature:
-                    logger.info(
-                        "deliberation: premature consensus detected "
-                        f"(agreement={dissent_report.agreement_ratio:.2f}), forcing steelman pass"
-                    )
+                    self.emit({"type": "round", "name": "steelman", "title": "Arguing the other side"})
+                    seats = {_key(a): a for a in agents}
                     steelman = await self.run_dissent_pass(
-                        agents, question, round1, dissent_report, temperature
+                        [seats[o["agent"]] for o in spoke], question,
+                        RoundResult(name="round1", outputs=spoke), dissent_report, temperature,
                     )
 
-        logger.info("deliberation: Round 2 (cross-examination)")
-        round2 = await self.run_round2(agents, question, round1, temperature)
+        self.emit({"type": "round", "name": "round2", "title": "Cross-examination"})
+        round2 = await self.run_round2(agents, question, round1, temperature, steelman)
 
-        logger.info("deliberation: Round 3 (final crystallization)")
+        self.emit({"type": "round", "name": "round3", "title": "Closing vote"})
         round3 = await self.run_round3(
-            agents, question, round2, temperature=max(0.3, temperature - 0.2)
+            agents, question, round2, temperature=max(0.3, temperature - 0.2), round1=round1,
         )
-
-        # Record A/B cross-exam template outcome (3.5.5).
-        if self._round2_template_id and self.prompt_evolution is not None:
-            try:
-                consensus_reached = not (dissent_report and dissent_report.premature)
-                self.prompt_evolution.record_outcome(
-                    self._round2_template_id,
-                    consensus_reached=consensus_reached,
-                    rounds_needed=3,
-                )
-            except Exception as e:
-                logger.warning("Prompt evolution outcome record failed: %s", e)
 
         # Round-2 engagement compliance summary (3.3.1).
         engagement_compliance = None
@@ -667,7 +717,7 @@ class DeliberationOrchestrator:
                 round2.outputs, agents, self.config.engagement_min_peers
             )
             compliant, total = _count_engagement(
-                engaged_map, self.config.engagement_min_peers
+                engaged_map, min(self.config.engagement_min_peers, len(agents) - 1)
             )
             re_prompted = sum(
                 1 for o in round2.outputs if o.get("engagement", {}).get("re_prompted")
@@ -691,8 +741,7 @@ class DeliberationOrchestrator:
                 "round2_word_limit": self.config.round2_word_limit,
                 "round3_word_limit": self.config.round3_word_limit,
                 "consensus_threshold": self.config.consensus_threshold,
-                "evidence_grounded": self.config.evidence_grounded and bool(self._evidence),
-                "round2_template": self._round2_template_id,
+                "evidence_grounded": bool(self._evidence),
                 "engagement_compliance": engagement_compliance,
             },
         )

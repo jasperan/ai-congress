@@ -6,6 +6,8 @@ import os
 import time
 from typing import Any, Optional
 
+from ...utils.paths import data_dir
+
 logger = logging.getLogger(__name__)
 
 
@@ -15,13 +17,13 @@ class DebateReplayManager:
     Stores debate artifacts as JSON files with round-by-round snapshots.
     """
 
-    def __init__(self, storage_dir: str = "data/debate_replays") -> None:
+    def __init__(self, storage_dir: Optional[str] = None) -> None:
         """Initialize the debate replay manager.
 
         Args:
             storage_dir: Directory for storing debate replay JSON files.
         """
-        self.storage_dir = storage_dir
+        self.storage_dir = storage_dir or str(data_dir() / "debate_replays")
         os.makedirs(self.storage_dir, exist_ok=True)
 
     def _session_path(self, session_id: str) -> str:
@@ -96,7 +98,10 @@ class DebateReplayManager:
                     "saved_at": data.get("saved_at", 0),
                     "num_rounds": len(artifact.get("rounds", [])),
                     "num_models": len(artifact.get("models", [])),
-                    "query": artifact.get("query", artifact.get("prompt", ""))[:100],
+                    "query": artifact.get("query", artifact.get("prompt", ""))[:200],
+                    "decision": artifact.get("decision"),
+                    "division": artifact.get("division"),
+                    "outcome": artifact.get("outcome"),
                 })
             except (json.JSONDecodeError, OSError):
                 continue

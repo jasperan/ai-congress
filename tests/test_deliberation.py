@@ -228,9 +228,9 @@ class TestDeliberationOrchestrator:
         ]
         # Force each agent to restate the question very differently.
         script = {
-            ("alpha", "restate"): "RESTATE: alpha thinks the user wants apples.\nALT_FRAMING: apples only",
-            ("beta", "restate"): "RESTATE: beta thinks the user wants orchestras and violins.\nALT_FRAMING: music first",
-            ("gamma", "restate"): "RESTATE: gamma thinks the user wants rocket launches.\nALT_FRAMING: space exploration",
+            ("alpha", "restate"): "RESTATE: Which apples ripen earliest?\nALT_FRAMING: apples only",
+            ("beta", "restate"): "RESTATE: Should we fund an orchestra with violins?\nALT_FRAMING: music first",
+            ("gamma", "restate"): "RESTATE: When do rockets launch next month?\nALT_FRAMING: space exploration",
         }
         config = DeliberationConfig(
             embedding_model="",

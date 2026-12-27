@@ -4,6 +4,9 @@ Configuration Loader - Loads YAML/JSON configuration files
 import os
 from typing import Dict, Any, Optional
 import yaml
+from dotenv import load_dotenv
+
+from .paths import data_dir
 from pydantic import BaseModel, Field
 import logging
 
@@ -12,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 class OllamaConfig(BaseModel):
     base_url: str = "http://localhost:11434"
-    timeout: int = 120
+    timeout: int = 600  # a cold model on a busy CPU can take minutes to load
     max_retries: int = 3
 
 
@@ -66,8 +69,6 @@ class VotingConfig(BaseModel):
     default_algorithm: str = "weighted_majority"
     consensus_threshold: float = 0.6
     enable_clustering: bool = True
-    summarizer_model: str = "qwen3.5:9b"
-    semantic_confidence_threshold: float = 0.6
     mode: str = "classic"
     debate: DebateVotingConfig = Field(default_factory=DebateVotingConfig)
 
@@ -77,7 +78,7 @@ class DeliberationConfigModel(BaseModel):
     consensus_threshold: float = 0.7
     pairwise_threshold: float = 0.7
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
-    restate_gate_enabled: bool = True
+    restate_gate_enabled: bool = False
     restate_divergence_min: int = 3
     dissent_quota_enabled: bool = True
     dissent_steelman_count: int = 2
@@ -86,7 +87,6 @@ class DeliberationConfigModel(BaseModel):
     round3_word_limit: int = 100
     evidence_grounded: bool = False
     evidence_top_results: int = 3
-    prompt_evolution_enabled: bool = True
     # 3.3.1: enforce the protocol's Round-2 "engage >= 2 peers by name" rule
     engagement_required: bool = True
     engagement_min_peers: int = 2
@@ -116,36 +116,7 @@ class ModelWeights(BaseModel):
 
 
 class APIConfig(BaseModel):
-    # NOTE: this field is currently not read anywhere (the server is bound in
-    # run_server.py instead), so it does not control the listen address.
-    # Kept at loopback so that wiring it up later cannot silently expose the
-    # unauthenticated API.
-    host: str = "127.0.0.1"
-    port: int = 8000
-    reload: bool = True
-    workers: int = 4
     cors_origins: list = Field(default_factory=lambda: ["http://localhost:3000", "http://localhost:5173"])
-
-
-class CLIConfig(BaseModel):
-    default_verbosity: int = 2
-    use_colors: bool = True
-    panel_style: str = "bold cyan"
-    save_history: bool = True
-    history_file: str = "~/.ai_congress_history"
-
-
-class DatabaseConfig(BaseModel):
-    url: str = "sqlite+aiosqlite:///./ai_congress.db"
-    echo: bool = False
-
-
-class LoggingConfig(BaseModel):
-    level: str = "INFO"
-    format: str = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-    file: str = "logs/ai_congress.log"
-    rich: bool = True
-    verbosity: int = 2  # 0=minimal, 1=normal, 2=verbose, 3=debug
 
 
 class AgentsConfig(BaseModel):
@@ -219,12 +190,12 @@ class ImageGenConfig(BaseModel):
     default_steps: int = 30
     width: int = 512
     height: int = 512
-    output_dir: str = "static/generated_images"
+    output_dir: str = Field(default_factory=lambda: str(data_dir() / "images"))
 
 
 class LearningConfig(BaseModel):
     """Where the learned/persistent state lives (3.5.2, 3.4.3)."""
-    data_dir: str = "data"
+    data_dir: str = Field(default_factory=lambda: str(data_dir()))
     weights_file: str = "learning_state_weights.json"
     calibration_file: str = "learning_state_calibration.json"
     feedback_file: str = "feedback_log.json"
@@ -242,8 +213,8 @@ class SecurityConfig(BaseModel):
     rate_limit_per_minute: int = 60
     rate_limit_high: int = 120  # stricter for compute-heavy endpoints
     # 4.9.5: cap cloud-backend (pi/openai) calls per run and per session.
-    max_cloud_calls_per_run: int = 12
-    max_cloud_calls_per_session: int = 100
+    max_cloud_calls_per_run: int = 60  # a 5-member deliberation makes about 25 calls
+    max_cloud_calls_per_session: int = 600
 
 
 class Config(BaseModel):
@@ -259,9 +230,6 @@ class Config(BaseModel):
     models: ModelWeights = Field(default_factory=ModelWeights)
     security: SecurityConfig = Field(default_factory=SecurityConfig)
     api: APIConfig = Field(default_factory=APIConfig)
-    cli: CLIConfig = Field(default_factory=CLIConfig)
-    database: DatabaseConfig = Field(default_factory=DatabaseConfig)
-    logging: LoggingConfig = Field(default_factory=LoggingConfig)
     oracle_db: OracleDBConfig = Field(default_factory=OracleDBConfig)
     rag: RAGConfig = Field(default_factory=RAGConfig)
     voice: VoiceConfig = Field(default_factory=VoiceConfig)
@@ -360,14 +328,36 @@ def _apply_env_overrides(config: Config) -> Config:
     if os.getenv("AICONGRESS_RATE_LIMIT"):
         config.security.rate_limit_per_minute = int(os.getenv("AICONGRESS_RATE_LIMIT"))
 
+    # Oracle data lake: used only when a password is configured
+    lake = config.datalake
+    for variable, field in (
+        ("ORACLE_HOST", "host"), ("ORACLE_PORT", "port"), ("ORACLE_SERVICE", "service"),
+        ("ORACLE_USER", "user"), ("ORACLE_PASSWORD", "password"),
+    ):
+        value = os.getenv(variable)
+        if value:
+            setattr(lake, field, int(value) if field == "port" else value)
+
+    # Web search
+    if os.getenv("WEB_SEARCH_DEFAULT_ENGINE"):
+        config.web_search.default_engine = os.getenv("WEB_SEARCH_DEFAULT_ENGINE")
+    if os.getenv("SEARXNG_URL"):
+        config.web_search.searxng_url = os.getenv("SEARXNG_URL")
+    if os.getenv("YACY_URL"):
+        config.web_search.yacy_url = os.getenv("YACY_URL")
+
     return config
 
 
 def load_config(config_file: str = "config/config.yaml") -> Config:
-    """Load configuration from YAML file, then apply env overrides."""
+    """Load configuration from YAML file, then apply env overrides.
+
+    A ``.env`` in the working directory fills in variables that are not set.
+    """
+    load_dotenv(".env")
     try:
         if not os.path.exists(config_file):
-            logger.warning(f"Config file {config_file} not found, using defaults")
+            logger.debug("no %s, using defaults", config_file)
             return _apply_env_overrides(Config())
 
         with open(config_file, 'r') as f:

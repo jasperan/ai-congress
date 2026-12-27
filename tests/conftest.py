@@ -9,7 +9,13 @@ that returns canned responses for success / timeout / error shapes so
 integration-adjacent code can be exercised without Ollama running.
 """
 import asyncio
+import os
 import socket
+import tempfile
+
+# Before anything imports the package: sessions and learned state of a test run
+# go to a scratch directory, never to the developer's own data.
+os.environ["AI_CONGRESS_DATA"] = tempfile.mkdtemp(prefix="ai-congress-tests-")
 
 import pytest
 

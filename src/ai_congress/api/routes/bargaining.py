@@ -7,8 +7,7 @@ from pydantic import BaseModel, Field
 from typing import Dict, List, Optional
 
 from ..state import swarm, security_ctx
-from ...core.negotiation import BargainingSession
-from ...utils.evals import _AdaptedClient
+from ...core.negotiation import BargainingSession, GenerateAdapter
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +43,7 @@ async def bargain(request: BargainingRequest):
             client = swarm.openai_client
 
         session = BargainingSession(
-            client=_AdaptedClient(client),
+            client=GenerateAdapter(client),
             priority_weights=request.priority_weights or {},
             max_rounds=max(1, min(5, request.max_rounds)),
         )

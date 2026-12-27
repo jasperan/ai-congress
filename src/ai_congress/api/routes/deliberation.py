@@ -7,7 +7,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException
 
 from ..schemas import DeliberationRequest
-from ..state import config, model_registry, swarm
+from ..state import config, model_registry, replays, swarm
 from ...core.deliberation import DeliberationConfig
 from ...core.triads import (
     TriadError,
@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["deliberation"])
 
 
-async def _build_agents(triad: Optional[str], models: Optional[list]) -> list:
+async def build_agents(triad: Optional[str], models: Optional[list]) -> list:
     """Resolve a council of agent specs from a named triad or a raw model list.
 
     Mirrors the CLI: a triad wins; otherwise the models are turned into
@@ -40,6 +40,7 @@ async def _build_agents(triad: Optional[str], models: Optional[list]) -> list:
                 triad,
                 fallback_model=config.agents.base_model,
                 available_models=available,
+                council=model_registry.suggest_council(),
             )
         except TriadError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
@@ -73,15 +74,7 @@ def _config_from_overrides(overrides: Optional[dict]) -> Optional[DeliberationCo
     """Apply per-request DeliberationConfig overrides onto the config defaults."""
     if not overrides:
         return None
-    cfg_yaml = getattr(config, "deliberation", None)
-    base = DeliberationConfig()
-    if cfg_yaml is not None:
-        try:
-            base = DeliberationConfig(
-                **{f.name: getattr(cfg_yaml, f.name) for f in fields(DeliberationConfig)}
-            )
-        except Exception:
-            base = DeliberationConfig()
+    base = DeliberationConfig.from_settings(config.deliberation)
     allowed = {f.name for f in fields(DeliberationConfig)}
     safe = {k: v for k, v in overrides.items() if k in allowed}
     if not safe:
@@ -95,20 +88,9 @@ def _config_from_overrides(overrides: Optional[dict]) -> Optional[DeliberationCo
 @router.post("/deliberation")
 async def run_deliberation(request: DeliberationRequest):
     """Run the 3-round council protocol and return the full verdict (4.2.3)."""
-    from ...utils.logger import info_message
-
-    agents = await _build_agents(request.triad, request.models)
-    swarm.inference_backend = request.inference_backend
-
-    info_message(
-        "DELIBERATION_REQUEST",
-        f"{len(agents)} council members",
-        f"triad={request.triad or '-'} evidence={request.evidence or 'default'}",
-        config.logging.verbosity,
-    )
-
+    agents = await build_agents(request.triad, request.models)
     try:
-        result = await swarm.deliberation_swarm(
+        result = await swarm.using(request.inference_backend).deliberation_swarm(
             agents=agents,
             prompt=request.question,
             temperature=request.temperature,
@@ -137,7 +119,7 @@ async def get_triads():
     for name in names:
         try:
             info = describe_triad(name)
-            out.append({"name": name, "description": info.get("description", "")})
+            out.append({"name": name, "description": info.get("description", ""), "roles": info["roles"]})
         except TriadError:
             out.append({"name": name, "description": ""})
     return {"triads": out}
@@ -155,11 +137,9 @@ async def get_triad(name: str):
 
 @router.get("/replays")
 async def list_replays(limit: int = 50):
-    """List recent saved debate/deliberation replays (4.2.2)."""
-    from ...core.observability.debate_replay import DebateReplayManager
-    manager = DebateReplayManager()
+    """List recorded sessions, newest first."""
     try:
-        return {"replays": manager.list_debates(limit=limit)}
+        return {"replays": replays.list_debates(limit=limit)}
     except Exception as e:
         logger.warning("Replay list failed: %s", e)
         return {"replays": []}
@@ -167,11 +147,8 @@ async def list_replays(limit: int = 50):
 
 @router.get("/replays/{session_id}")
 async def get_replay(session_id: str):
-    """Load one saved debate/deliberation replay (4.2.2)."""
-    from ...core.observability.debate_replay import DebateReplayManager
-    manager = DebateReplayManager()
-    artifact = manager.load_debate(session_id)
+    """Load one recorded session."""
+    artifact = replays.load_debate(session_id)
     if not artifact:
         raise HTTPException(status_code=404, detail=f"replay not found: {session_id}")
-    artifact["timeline"] = manager.format_replay_timeline(artifact)
     return artifact

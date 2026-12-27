@@ -5,6 +5,8 @@ import logging
 import os
 from typing import Any, Optional
 
+from ...utils.paths import data_dir
+
 logger = logging.getLogger(__name__)
 
 
@@ -14,13 +16,13 @@ class PersonalityPersistence:
     Stores per-model JSON files in a configurable directory.
     """
 
-    def __init__(self, storage_dir: str = "data/personality_state") -> None:
+    def __init__(self, storage_dir: str | None = None) -> None:
         """Initialize personality persistence.
 
         Args:
             storage_dir: Directory for storing personality state JSON files.
         """
-        self.storage_dir = storage_dir
+        self.storage_dir = storage_dir or str(data_dir() / "personality_state")
         os.makedirs(self.storage_dir, exist_ok=True)
 
     def _model_path(self, model: str) -> str:

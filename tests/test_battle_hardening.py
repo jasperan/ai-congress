@@ -513,13 +513,6 @@ class TestAPIInputValidation:
         })
         assert resp.status_code == 422
 
-    def test_chat_missing_models_field(self):
-        """POST /api/chat without 'models' field should return 422."""
-        resp = self.client.post("/api/chat", json={
-            "prompt": "Hello",
-        })
-        assert resp.status_code == 422
-
     def test_chat_invalid_mode(self):
         """POST /api/chat with an invalid mode should return 400."""
         resp = self.client.post("/api/chat", json={
@@ -571,11 +564,10 @@ class TestAPIInputValidation:
         assert resp.status_code in (400, 500)
 
     def test_root_endpoint(self):
-        """GET / should return running status."""
+        """GET / serves the packaged web page."""
         resp = self.client.get("/")
         assert resp.status_code == 200
-        data = resp.json()
-        assert data["status"] == "running"
+        assert "<title>AI Congress</title>" in resp.text
 
     def test_chat_wrong_type_for_prompt(self):
         """POST /api/chat with non-string prompt should return 422."""
@@ -611,6 +603,7 @@ class TestSwarmOrchestratorPersonalityEdgeCases:
         self.model_registry = MagicMock()
         self.model_registry.get_model_weight = MagicMock(return_value=0.5)
         self.model_registry.get_top_models = MagicMock(return_value=["phi3:3.8b"])
+        self.model_registry.council_weights = lambda models: [1.0] * len(models)
 
         self.voting_engine = VotingEngine()
 
@@ -664,20 +657,13 @@ class TestSwarmOrchestratorPersonalityEdgeCases:
             )
 
     async def test_personality_swarm_missing_system_prompt_key(self):
-        """personality_swarm with personality dict missing 'system_prompt' should fail gracefully.
-
-        The missing key triggers a KeyError inside the async task, which is caught
-        by asyncio.gather(return_exceptions=True) and surfaced as a failed response.
-        """
-        bad_personalities = [{"name": "Robot"}]
-        result = await self.swarm.personality_swarm(
-            personalities=bad_personalities,
-            prompt="Hello",
-            base_model="phi3:3.8b",
-        )
-        # All responses fail, so we get the error fallback
-        assert result["confidence"] == 0.0
-        assert "Error" in result["final_answer"]
+        """personality_swarm with personality dict missing 'system_prompt' should raise KeyError."""
+        with pytest.raises(KeyError):
+            await self.swarm.personality_swarm(
+                personalities=[{"name": "Robot"}],
+                prompt="Hello",
+                base_model="phi3:3.8b",
+            )
 
     async def test_personality_swarm_all_fail(self):
         """When all model queries fail, personality_swarm returns error result."""

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 
+from ...utils.paths import data_dir
 from ..state import event_logger, rag_engine, security_ctx
 from ...core.rag_engine import get_rag_engine
 
@@ -41,7 +42,7 @@ async def upload_document(background_tasks: BackgroundTasks, file: UploadFile = 
             )
 
         # Save uploaded file with a safe name (no path traversal)
-        upload_dir = "uploads"
+        upload_dir = str(data_dir() / "uploads")
         os.makedirs(upload_dir, exist_ok=True)
         safe_name = Path(file.filename or "upload").name
         file_path = os.path.join(upload_dir, safe_name)

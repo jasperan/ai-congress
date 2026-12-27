@@ -128,18 +128,10 @@ class SemanticVotingEngine:
                 )
                 return self._fallback_clusters(responses), ""
 
-            clusters = [
-                Cluster(
-                    id=c["id"],
-                    label=c.get("label", ""),
-                    models=c.get("models", []),
-                    key_claims=c.get("key_claims", []),
-                    responses={
-                        m: response_map.get(m, "") for m in c.get("models", [])
-                    },
-                )
-                for c in parsed_clusters
-            ]
+            clusters = self._seat_every_model(parsed_clusters, response_map)
+            if not clusters:
+                logger.warning("Judge named no known model, using fallback clustering")
+                return self._fallback_clusters(responses), ""
 
             analysis = parsed.get("analysis", "")
             return clusters, analysis
@@ -147,6 +139,42 @@ class SemanticVotingEngine:
         except Exception as e:
             logger.error(f"Judge grouping failed: {e}")
             return self._fallback_clusters(responses), ""
+
+    @staticmethod
+    def _seat_every_model(parsed: List[Dict], response_map: Dict[str, str]) -> List[Cluster]:
+        """Build clusters in which every model appears exactly once.
+
+        A judge can invent a model, list one twice, or forget one. Unknown and
+        repeated names are dropped; forgotten models stand alone, so no vote is
+        lost or counted twice.
+        """
+        seated: set = set()
+        clusters: List[Cluster] = []
+        for c in parsed:
+            if not isinstance(c, dict):
+                continue
+            named = c.get("models")
+            models = []
+            for m in named if isinstance(named, list) else []:
+                if m in response_map and m not in seated:
+                    seated.add(m)
+                    models.append(m)
+            if models:
+                clusters.append(Cluster(
+                    id=len(clusters) + 1,
+                    label=str(c.get("label", "")),
+                    models=models,
+                    key_claims=list(c.get("key_claims") or []),
+                    responses={m: response_map[m] for m in models},
+                ))
+        if clusters:
+            for m in response_map:
+                if m not in seated:
+                    clusters.append(Cluster(
+                        id=len(clusters) + 1, label=f"Response from {m}", models=[m],
+                        key_claims=[], responses={m: response_map[m]},
+                    ))
+        return clusters
 
     @staticmethod
     def _parse_json_object(text: str) -> Optional[Dict]:

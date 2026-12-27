@@ -295,65 +295,6 @@ class TestPromptEvolutionWiring:
         assert stats_after["successes"] == 1
         assert stats_after["score"] > 0
 
-    def test_deliberation_round2_uses_pressure_template(self, monkeypatch):
-        pe = PromptEvolution()
-
-        def fake_select(template_type):
-            return {"id": "pressure_vX", "type": template_type,
-                    "text": "INJECTED-PRESSURE-TEXT"}
-
-        monkeypatch.setattr(pe, "select_template", fake_select)
-        captured = {}
-
-        async def query_fn(agent, messages, temperature):
-            captured["prompt"] = messages[-1]["content"]
-            return {"response": "member reply", "success": True}
-
-        orch = DeliberationOrchestrator(
-            query_fn=query_fn,
-            prompt_evolution=pe,
-            config=DeliberationConfig(engagement_re_prompt=False),
-        )
-        agents = [
-            {"role": "member_1", "name": "a1", "model": "m1", "system_prompt": "sys"},
-            {"role": "member_2", "name": "a2", "model": "m2", "system_prompt": "sys"},
-        ]
-        round1 = _make_round("round1")
-        asyncio.run(orch.run_round2(agents, "question?", round1, 0.7))
-        assert "INJECTED-PRESSURE-TEXT" in captured["prompt"]
-        assert orch._round2_template_id == "pressure_vX"
-
-    def test_deliberation_records_outcome_per_run(self, monkeypatch):
-        pe = PromptEvolution()
-        monkeypatch.setattr(
-            pe, "select_template",
-            lambda t: {"id": "pressure_vY", "type": t, "text": "P-TEXT"},
-        )
-        record_calls = []
-        monkeypatch.setattr(pe, "record_outcome", lambda *a, **k: record_calls.append((a, k)))
-
-        async def query_fn(agent, messages, temperature):
-            user = messages[-1]["content"]
-            if "RESTATE:" in user and "ALT_FRAMING:" in user:
-                return {"response": "RESTATE: ok\nALT_FRAMING: alt", "success": True}
-            if "Round 2" in user:
-                return {"response": "engage a1 and a2 by name.", "success": True}
-            if "Round 3" in user:
-                return {"response": "final: recommend Y.", "success": True}
-            return {"response": "independent analysis.", "success": True}
-
-        orch = DeliberationOrchestrator(query_fn=query_fn, prompt_evolution=pe)
-        agents = [
-            {"role": "member_1", "name": "a1", "model": "m1", "system_prompt": "sys"},
-            {"role": "member_2", "name": "a2", "model": "m2", "system_prompt": "sys"},
-        ]
-        asyncio.run(orch.run(agents, "question?", temperature=0.7))
-        assert record_calls, "record_outcome must be called once per run"
-        args, kwargs = record_calls[0]
-        assert args == ("pressure_vY",)
-        assert kwargs["rounds_needed"] == 3
-        assert "consensus_reached" in kwargs
-
 
 # ---------------------------------------------------------------------------
 # 3.3.3 — evidence-grounded deliberation rounds

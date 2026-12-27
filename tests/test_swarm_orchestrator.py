@@ -1,183 +1,251 @@
-"""
-Tests for SwarmOrchestrator
-"""
+"""Tests for SwarmOrchestrator, driven through a scripted model client."""
+import asyncio
+
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
+
+from src.ai_congress.core.model_registry import ModelRegistry
 from src.ai_congress.core.swarm_orchestrator import SwarmOrchestrator
 from src.ai_congress.core.voting_engine import VotingEngine
-from src.ai_congress.core.model_registry import ModelRegistry
-from src.ai_congress.utils.config_loader import OllamaConfig
+from src.ai_congress.utils.paths import resource
+from src.ai_congress.utils.config_loader import OllamaConfig, OpenAIConfig
 
 
-class TestSwarmOrchestrator:
-    def setup_method(self):
-        # Mock dependencies
-        self.mock_registry = MagicMock(spec=ModelRegistry)
-        self.mock_voting_engine = MagicMock(spec=VotingEngine)
-        self.mock_config = MagicMock(spec=OllamaConfig)
-        self.mock_config.base_url = "http://localhost:11434"
-        self.mock_config.timeout = 120
-        self.mock_config.max_retries = 3
+class ScriptedClient:
+    """Answers like Ollama: ``script(model, prompt)`` returns text or raises."""
 
-        # Create orchestrator
-        self.orchestrator = SwarmOrchestrator(
-            self.mock_registry,
-            self.mock_voting_engine,
-            self.mock_config
+    model = "remote-default"
+
+    def __init__(self, script):
+        self.script = script
+        self.calls = []
+
+    async def chat(self, model, messages, options=None, stream=False):
+        prompt = messages[-1]["content"]
+        self.calls.append((model, prompt))
+        await asyncio.sleep(0)
+        text = self.script(model, prompt)
+        if isinstance(text, Exception):
+            return {"message": {"content": ""}, "error": str(text)}
+        if not stream:
+            return {"message": {"content": text}, "eval_count": 5, "prompt_eval_count": 7}
+
+        async def chunks():
+            for word in text.split(" "):
+                yield {"message": {"content": word + " "}}
+            yield {"message": {"content": ""}, "eval_count": 5, "prompt_eval_count": 7}
+
+        return chunks()
+
+
+def council(script, **kwargs):
+    swarm = SwarmOrchestrator(ModelRegistry(OllamaConfig()), VotingEngine(), OllamaConfig(), **kwargs)
+    swarm.ollama_client = ScriptedClient(script)
+    return swarm
+
+
+def answers(**by_model):
+    return lambda model, _prompt: by_model[model]
+
+
+class TestVote:
+    def test_split_council_reports_its_dissent(self):
+        swarm = council(answers(
+            a="It is Canberra.\nVOTE: Canberra",
+            b="Largest city.\nVOTE: Sydney",
+            c="The capital.\nVOTE: canberra.",
+        ))
+        result = asyncio.run(swarm.multi_model_swarm(["a", "b", "c"], "Capital of Australia?"))
+        assert result["decision"].lower() == "canberra"
+        assert (result["outcome"], result["division"]) == ("majority", "2-1")
+        assert result["confidence"] == pytest.approx(2 / 3)
+        assert result["dissent"] == [
+            {"decision": "Sydney", "voters": ["b"], "response": "Largest city.\nVOTE: Sydney"}
+        ]
+
+    def test_even_split_is_a_tie_not_a_win(self):
+        swarm = council(answers(a="VOTE: 3", b="VOTE: 4"))
+        result = asyncio.run(swarm.multi_model_swarm(["a", "b"], "q"))
+        assert (result["outcome"], result["confidence"]) == ("tie", 0.5)
+
+    def test_every_side_of_the_division_is_counted(self):
+        swarm = council(answers(a="VOTE: 165", b="VOTE: 235", c="VOTE: 165", d="VOTE: 50", e="VOTE: 10"))
+        result = asyncio.run(swarm.multi_model_swarm(list("abcde"), "q"))
+        assert (result["outcome"], result["division"]) == ("plurality", "2-1-1-1")
+
+    def test_answers_without_a_vote_are_never_an_agreement(self):
+        essay = "There is a great deal to weigh on both sides, and the setting matters more than people admit."
+        swarm = council(answers(a=essay, b=essay + " Always.", c=essay))
+        result = asyncio.run(swarm.multi_model_swarm(["a", "b", "c"], "q"))
+        assert (result["decision"], result["outcome"], result["division"]) == (None, "tie", "1-1-1")
+
+    def test_repeated_temperatures_are_separate_voters(self):
+        swarm = council(answers(a="VOTE: 3"))
+        result = asyncio.run(swarm.multi_request_swarm("a", "q", [0.7] * 3))
+        assert len(set(result["models_used"])) == 3 and result["division"] == "3-0"
+
+    def test_estimated_accuracy_is_not_a_voting_weight(self, tmp_path):
+        table = tmp_path / "table.json"
+        table.write_text('{"a": {"accuracy": 0.9}, "b": {"accuracy": 0.6, "measured": "2026-01-01"}}')
+        registry = ModelRegistry(OllamaConfig())
+        registry.models_cache = {"a": {"name": "a"}, "b": {"name": "b"}}
+        asyncio.run(registry.load_benchmark_weights(str(table)))
+        assert registry.council_weights(["a", "b"]) == [1.0, 1.0]
+        assert registry.council_weights(["b"]) == [0.6]
+
+    def test_judged_count_agrees_with_itself(self):
+        def script(model, prompt):
+            if "neutral judge" in prompt:
+                return '{"clusters": [{"id": 1, "label": "same", "models": ["a", "b", "c"], "key_claims": []}]}'
+            return {"a": "VOTE: Paris", "b": "VOTE: Capital city Paris", "c": "VOTE: Lutetia"}[model]
+
+        result = asyncio.run(council(script).multi_model_swarm(["a", "b", "c"], "q", voting_mode="semantic"))
+        assert (result["outcome"], result["division"], result["dissent"]) == ("unanimous", "3-0", [])
+
+    def test_failed_seat_is_recorded_and_does_not_vote(self):
+        swarm = council(answers(a="VOTE: 3", b=RuntimeError("model 'b' not found")))
+        result = asyncio.run(swarm.multi_model_swarm(["a", "b"], "q"))
+        assert (result["outcome"], result["division"]) == ("unanimous", "1-0")
+        assert result["responses"][1]["error"] == "model 'b' not found"
+
+    def test_no_quorum_says_why(self):
+        swarm = council(lambda *_: RuntimeError("connection refused"))
+        result = asyncio.run(swarm.multi_model_swarm(["a", "b"], "q"))
+        assert result["outcome"] == "no_vote"
+        assert result["final_answer"].startswith("Error") and "connection refused" in result["final_answer"]
+
+    def test_events_follow_each_seat_from_first_token_to_ballot(self):
+        frames = []
+        swarm = council(answers(a="six times seven\nVOTE: 42", b="VOTE: 41"))
+        result = asyncio.run(swarm.multi_model_swarm(["a", "b"], "q", emit=frames.append))
+        mine = [f for f in frames if f.get("name") == "a"]
+        assert "".join(f["content"] for f in mine if f["type"] == "chunk").strip() == "six times seven\nVOTE: 42"
+        assert [f["type"] for f in mine if f["type"] != "chunk"] == ["status_update", "status_update", "ballot"]
+        assert mine[-1]["decision"] == "42"
+        assert result["usage"]["calls"] == 2 and result["usage"]["completion_tokens"] == 10
+
+    def test_members_judge_open_wordings_and_the_cost_is_counted(self):
+        def script(model, prompt):
+            if "Reply with one word" in prompt:
+                return "SAME" if "microservices" not in prompt.lower() else "DIFFERENT"
+            return {"a": "VOTE: Start with a monolith", "b": "VOTE: Monolith first", "c": "VOTE: Microservices"}[model]
+
+        result = asyncio.run(council(script).multi_model_swarm(["a", "b", "c"], "q"))
+        assert result["division"] == "2-1"
+        assert result["usage"]["calls"] == 3 + 3 * 3  # three pairs, three tellers
+
+    def test_self_consistency_samples_one_model(self):
+        swarm = council(lambda *_: "VOTE: 9")
+        result = asyncio.run(swarm.multi_request_swarm("a", "q", temperatures=[0.2, 0.8]))
+        assert result["models_used"] == ["a@0.2#1", "a@0.8#2"]
+        assert result["outcome"] == "unanimous"
+
+
+class TestWeights:
+    def test_unmeasured_seat_means_one_model_one_vote(self):
+        registry = ModelRegistry(OllamaConfig())
+        registry.weights = {"a": 0.9, "b": 0.5}
+        registry.measured = {"a"}
+        assert registry.council_weights(["a", "b"]) == [1.0, 1.0]
+        registry.measured.add("b")
+        assert registry.council_weights(["a", "b"]) == [0.9, 0.5]
+
+
+class TestBackends:
+    def test_concurrent_requests_keep_their_own_backend(self):
+        """Two requests on one shared orchestrator must not redirect each other."""
+        swarm = council(
+            lambda *_: "VOTE: local",
+            openai_config=OpenAIConfig(base_url="http://remote.invalid/v1", model="remote-default"),
         )
+        swarm.openai_client = ScriptedClient(lambda *_: "VOTE: remote")
 
-    @pytest.mark.asyncio
-    async def test_semantic_confidence_perfect_agreement(self):
-        """Test semantic confidence with identical responses"""
-        responses = ["The answer is 42", "The answer is 42", "The answer is 42"]
-        model_names = ["model1", "model2", "model3"]
-        prompt = "What is the meaning of life?"
+        async def both():
+            return await asyncio.gather(
+                swarm.using("openai").multi_model_swarm(["x", "y"], "q"),
+                swarm.using("ollama").multi_model_swarm(["x", "y"], "q"),
+            )
 
-        # Mock the ollama client response
-        mock_response = {
-            'message': {'content': '1.0'}
-        }
+        remote, local = asyncio.run(both())
+        assert (remote["decision"], local["decision"]) == ("remote", "local")
 
-        with patch.object(self.orchestrator.ollama_client, 'chat', new_callable=AsyncMock) as mock_chat:
-            mock_chat.return_value = mock_response
-
-            confidence = await self.orchestrator.semantic_confidence(responses, model_names, prompt)
-
-            assert confidence == 1.0
-            mock_chat.assert_called_once()
-
-    @pytest.mark.asyncio
-    async def test_semantic_confidence_no_agreement(self):
-        """Test semantic confidence with completely different responses"""
-        responses = ["Yes", "No", "Maybe"]
-        model_names = ["model1", "model2", "model3"]
-        prompt = "Is the sky blue?"
-
-        mock_response = {
-            'message': {'content': '0.2'}
-        }
-
-        with patch.object(self.orchestrator.ollama_client, 'chat', new_callable=AsyncMock) as mock_chat:
-            mock_chat.return_value = mock_response
-
-            confidence = await self.orchestrator.semantic_confidence(responses, model_names, prompt)
-
-            assert confidence == 0.2
-
-    @pytest.mark.asyncio
-    async def test_semantic_confidence_parsing_error(self):
-        """Test semantic confidence when summarizer returns non-numeric response"""
-        responses = ["Paris", "London", "Tokyo"]
-        model_names = ["model1", "model2", "model3"]
-        prompt = "What is the capital of France?"
-
-        mock_response = {
-            'message': {'content': 'I cannot provide a numerical score for this.'}
-        }
-
-        with patch.object(self.orchestrator.ollama_client, 'chat', new_callable=AsyncMock) as mock_chat:
-            mock_chat.return_value = mock_response
-
-            confidence = await self.orchestrator.semantic_confidence(responses, model_names, prompt)
-
-            # Should return fallback value of 0.5
-            assert confidence == 0.5
-
-    @pytest.mark.asyncio
-    async def test_semantic_confidence_exception_handling(self):
-        """Test semantic confidence when summarizer throws exception"""
-        responses = ["Answer A", "Answer B"]
-        model_names = ["model1", "model2"]
-        prompt = "Choose an answer"
-
-        with patch.object(self.orchestrator.ollama_client, 'chat', side_effect=Exception("Network error")):
-            confidence = await self.orchestrator.semantic_confidence(responses, model_names, prompt)
-
-            # Should return fallback value of 0.5
-            assert confidence == 0.5
-
-    @pytest.mark.asyncio
-    async def test_personality_swarm_success(self):
-        """Test personality swarm with successful responses"""
-        personalities = [
-            {'name': 'Trump', 'system_prompt': 'You are Donald Trump...'},
-            {'name': 'Biden', 'system_prompt': 'You are Joe Biden...'}
-        ]
-        prompt = "What is your opinion on AI?"
-        base_model = "qwen3.5:9b"
-
-        # Mock the query_model method
-        mock_responses = [
-            {
-                'model': base_model,
-                'response': 'AI is tremendous!',
-                'temperature': 0.7,
-                'success': True
-            },
-            {
-                'model': base_model,
-                'response': 'AI is concerning but promising.',
-                'temperature': 0.7,
-                'success': True
-            }
-        ]
-
-        # Mock voting engine
-        self.mock_voting_engine.weighted_majority_vote.return_value = (
-            'AI is tremendous!',
-            0.6,
-            {'AI is tremendous!': {'weight': 0.6}}
+    def test_each_remote_seat_gets_the_model_it_asked_for(self):
+        swarm = council(
+            lambda *_: "", openai_config=OpenAIConfig(base_url="http://remote.invalid/v1", model="remote-default"),
         )
+        swarm.openai_client = ScriptedClient(lambda *_: "VOTE: 1")
+        asyncio.run(swarm.using("openai").multi_model_swarm(["gpt-a", "gpt-b"], "q"))
+        assert {m for m, _ in swarm.openai_client.calls} == {"gpt-a", "gpt-b"}
 
-        with patch.object(self.orchestrator, 'query_model', new_callable=AsyncMock) as mock_query, \
-             patch.object(self.orchestrator, 'semantic_confidence', new_callable=AsyncMock) as mock_semantic:
+    def test_unavailable_backend_is_refused(self):
+        with pytest.raises(ValueError, match="OPENAI_BASE_URL"):
+            council(lambda *_: "").using("openai")
 
-            mock_query.side_effect = mock_responses
-            mock_semantic.return_value = 0.7
 
-            result = await self.orchestrator.personality_swarm(personalities, prompt, base_model)
+class TestPersonality:
+    def test_each_character_speaks_with_its_own_prompt(self):
+        seen = []
 
-            assert result['final_answer'] == 'AI is tremendous!'
-            assert result['confidence'] == 0.6
-            assert result['semantic_confidence'] == 0.7
-            assert result['personalities_used'] == ['Trump', 'Biden']
-            assert result['base_model'] == base_model
+        class Recorder(ScriptedClient):
+            async def chat(self, model, messages, options=None, stream=False):
+                seen.append(messages[0]["content"])
+                return await super().chat(model, messages, options, stream)
 
-            # Verify query_model was called twice with correct system prompts
-            assert mock_query.call_count == 2
-            calls = mock_query.call_args_list
-            # query_model is called with base_model as positional, messages as kwarg
-            # system prompt is the first message in the messages list
-            assert calls[0].kwargs['messages'][0]['content'] == 'You are Donald Trump...'
-            assert calls[1].kwargs['messages'][0]['content'] == 'You are Joe Biden...'
+        swarm = council(lambda *_: "")
+        swarm.ollama_client = Recorder(lambda *_: "VOTE: aye")
+        result = asyncio.run(swarm.personality_swarm(
+            [{"name": "Ada", "system_prompt": "You are Ada."}, {"name": "Alan", "system_prompt": "You are Alan."}],
+            "Motion?", "base",
+        ))
+        assert seen == ["You are Ada.", "You are Alan."]
+        assert result["personalities_used"] == ["Ada", "Alan"]
 
-    @pytest.mark.asyncio
-    async def test_personality_swarm_no_successful_responses(self):
-        """Test personality swarm when all responses fail"""
-        personalities = [
-            {'name': 'Trump', 'system_prompt': 'You are Donald Trump...'}
+
+class TestDeliberation:
+    AGENTS = [
+        {"role": r, "name": f"{r}@{m}", "model": m, "system_prompt": r}
+        for r, m in (("alpha", "a"), ("beta", "b"), ("gamma", "c"))
+    ]
+
+    def run(self, script):
+        from src.ai_congress.core.deliberation import DeliberationConfig
+
+        swarm = council(script)
+        frames = []
+        settings = DeliberationConfig(
+            restate_gate_enabled=False,
+            engagement_required=False, embedding_model="",
+        )
+        result = asyncio.run(swarm.deliberation_swarm(self.AGENTS, "Ship it?", 0.7, settings, emit=frames.append))
+        return result, frames, swarm.ollama_client.calls
+
+    def test_records_who_changed_their_mind(self):
+        def script(model, prompt):
+            if "Round 3" in prompt:
+                return "Convinced.\nVOTE: Yes"
+            return "Opening.\nVOTE: " + ("No" if model == "c" else "Yes")
+
+        result, frames, calls = self.run(script)
+        assert result["division"] == "3-0"
+        assert [(b["voter"], b["opening"], b["closing"], b["changed"]) for b in result["ballots"]] == [
+            ("alpha@a", "Yes", "Yes", False), ("beta@b", "Yes", "Yes", False), ("gamma@c", "No", "Yes", True),
         ]
-        prompt = "What is your opinion?"
-        base_model = "deepseek-r1"
+        assert [f["name"] for f in frames if f["type"] == "round"] == ["round1", "round2", "round3"]
+        assert result["usage"]["calls"] == len(calls) == 9
 
-        mock_response = {
-            'model': base_model,
-            'response': '',
-            'temperature': 0.7,
-            'success': False,
-            'error': 'Connection failed'
-        }
+    def test_unanimous_opening_forces_a_dissent_that_peers_must_read(self):
+        def script(_model, prompt):
+            if "best possible case" in prompt:
+                return "THE OPPOSING CASE"
+            return "Agreed.\nVOTE: Yes"
 
-        with patch.object(self.orchestrator, 'query_model', new_callable=AsyncMock) as mock_query:
-            mock_query.return_value = mock_response
+        result, _, calls = self.run(script)
+        assert result["dissent_report"]["method"] == "ballots"
+        assert result["steelman"]
+        assert all("THE OPPOSING CASE" in p for _, p in calls if "Round 2" in p)
 
-            result = await self.orchestrator.personality_swarm(personalities, prompt, base_model)
-
-            assert 'Error' in result['final_answer']
-            assert result['confidence'] == 0.0
-            assert result['semantic_confidence'] == 0.0
-            assert len(result['responses']) == 1
-            assert not result['responses'][0]['success']
+    def test_peers_never_see_model_names(self):
+        _, _, calls = self.run(lambda *_: "x\nVOTE: Yes")
+        assert not [p for _, p in calls if any(a["name"] in p for a in self.AGENTS)]
 
 
 class TestPersonalityLists:
@@ -188,7 +256,7 @@ class TestPersonalityLists:
         import json
         import os
 
-        file_path = "config/hollywood_personalities.json"
+        file_path = resource("hollywood_personalities.json")
         assert os.path.exists(file_path), "Hollywood personalities file should exist"
 
         with open(file_path, 'r') as f:
@@ -208,7 +276,7 @@ class TestPersonalityLists:
         import json
         import os
 
-        file_path = "config/youtubers.json"
+        file_path = resource("youtubers.json")
         assert os.path.exists(file_path), "YouTubers personalities file should exist"
 
         with open(file_path, 'r') as f:
@@ -228,7 +296,7 @@ class TestPersonalityLists:
         import json
         import os
 
-        file_path = "config/us_congress.json"
+        file_path = resource("us_congress.json")
         assert os.path.exists(file_path), "US Congress personalities file should exist"
 
         with open(file_path, 'r') as f:

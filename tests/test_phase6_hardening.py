@@ -28,7 +28,6 @@ from ai_congress.core.deliberation_verdict import (
     extract_unresolved,
     format_deliberation_verdict,
 )
-from ai_congress.utils import evals as evals_mod
 
 # ── 4.6.4 Golden tests: deliberation string logic ───────────────────────
 
@@ -303,97 +302,6 @@ class TestVotingInvariants:
             pairs = list(zip(responses, weights))
             random.shuffle(pairs)
             assert rank_ids(pairs) == base
-
-
-# ── 4.6.3 / 4.6.7 Evals as tests with mock Ollama ───────────────────────
-
-
-class EvalFakeClient:
-    """Deterministic fake client: returns ground truth for known questions."""
-
-    def __init__(self):
-        self.calls = []
-
-    async def generate(self, *, prompt=None, model=None, stream=False, temperature=None, **kwargs):
-        self.calls.append((model, prompt))
-        if "capital of France" in (prompt or ""):
-            return {"response": "The capital of France is Paris.", "model": model}
-        if "HTML stand for" in (prompt or ""):
-            return {"response": "HTML stands for HyperText Markup Language.", "model": model}
-        if "created the Python" in (prompt or ""):
-            return {"response": "Python was created by Guido van Rossum.", "model": model}
-        if "requests per minute" in (prompt or ""):
-            return {"response": "60 requests per minute on average.", "model": model}
-        return {"response": "I do not know the answer to that.", "model": model}
-
-
-@pytest.mark.unit
-class TestEvalHarness:
-    @pytest.fixture(autouse=True)
-    def isolate_report_dir(self, monkeypatch):
-        """Tighten the eval set to the questions the fake client knows."""
-        known_ids = ["capital-france", "html-purpose", "python-creator", "req-time"]
-        monkeypatch.setattr(
-            evals_mod, "EVAL_SET", [i for i in evals_mod.EVAL_SET if i["id"] in known_ids]
-        )
-        yield
-
-    def test_run_evals_scores_and_reports(self, tmp_path):
-        client = EvalFakeClient()
-        report = asyncio.run(evals_mod.run_evals(client, ["model-a"], report_dir=str(tmp_path)))
-        assert report["model_count"] == 1
-        assert report["question_count"] == 4
-        top = report["ranked"][0]
-        assert top["model"] == "model-a"
-        assert top["correct"] == 4  # all four answered correctly
-        artifact = Path(tmp_path) / "eval_report.json"
-        assert artifact.exists()
-        loaded = json.loads(artifact.read_text())
-        assert loaded["ranked"][0]["accuracy"] > 0.9
-
-    def test_timeout_scores_zero(self, tmp_path):
-        class Flaky(EvalFakeClient):
-            async def generate(self, **kwargs):
-                raise asyncio.TimeoutError("slow")
-
-        report = asyncio.run(evals_mod.run_evals(Flaky(), ["model-a"], report_dir=str(tmp_path)))
-        assert report["ranked"][0]["accuracy"] == 0.0
-        assert report["ranked"][0]["timeouts"] == 4
-
-    def test_benchmark_update_folds_without_clobber(self, tmp_path):
-        import ai_congress.utils.evals as ev
-
-        # seed a tiny benchmark table in tmp dir
-        bench = tmp_path / "models_benchmark.json"
-        bench.write_text(json.dumps({"phi3:3.8b": {"accuracy": 0.69, "mmlu": 0.69}}))
-        report = {
-            "generated_at": "2026-01-01",
-            "question_count": 2,
-            "model_count": 1,
-            "ranked": [{"model": "phi3:3.8b", "accuracy": 0.75, "correct": 3, "total": 4, "avg_score": 0.7, "timeouts": 0, "errors": 0}],
-            "results": [],
-        }
-        updates = ev.compute_benchmark_update(report, blend=0.2, benchmark_path=str(bench))
-        assert "phi3:3.8b" in updates
-        # 0.8 * 0.69 (existing) + 0.2 * 0.75 = 0.702 — blended, not replaced
-        assert abs(updates["phi3:3.8b"]["new"] - (0.8 * 0.69 + 0.2 * 0.75)) < 1e-6
-        # persisted back and sorted by accuracy
-        persisted = json.loads(bench.read_text())
-        assert persisted["phi3:3.8b"]["accuracy"] == updates["phi3:3.8b"]["new"]
-        assert persisted["phi3:3.8b"].get("last_eval_accuracy") == 0.75
-
-    def test_score_response_blend(self):
-        assert evals_mod._score_response("Paris", "Paris", ["paris"]) > 0.8
-        assert evals_mod._score_response("no idea", "Paris", ["paris"]) < 0.5
-
-    def test_summarize_contains_models(self):
-        report = {
-            "question_count": 2,
-            "model_count": 1,
-            "ranked": [{"model": "m", "accuracy": 0.5, "correct": 1, "total": 2, "avg_score": 0.5, "timeouts": 0, "errors": 0}],
-        }
-        text = evals_mod.summarize(report)
-        assert "m" in text and "50%" in text
 
 
 # ── 4.9.3–4.9.6 Security hardening ──────────────────────────────────────

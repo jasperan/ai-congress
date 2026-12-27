@@ -4,9 +4,19 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ai-congress"
-version = "0.1.0"
-description = "Autonomous LLM multi-agent system with weighted ensemble decision-making"
+dynamic = ["version"]
+description = "Put one question to several language models, count their votes, and keep the dissent on the record."
+readme = "README.md"
 requires-python = ">=3.10"
+license = { file = "LICENSE" }
+keywords = ["llm", "ollama", "ensemble", "voting", "multi-agent", "deliberation", "self-consistency"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 # Mirrors the core (always required) section of requirements.txt so `uv sync`
 # installs what the source and the test suite import. Keep both in sync.
 dependencies = [
@@ -17,16 +27,10 @@ dependencies = [
     "pydantic-settings==2.5.2",
     "ollama==0.3.3",
     "openai>=1.0.0",
-    "asyncio-mqtt==0.16.2",
     "aiohttp==3.10.5",
-    "aiocache==0.12.2",
     "rich==13.8.1",
     "click==8.1.7",
     "typer==0.12.5",
-    "questionary==2.0.1",
-    "sqlalchemy==2.0.35",
-    "alembic==1.13.3",
-    "aiosqlite==0.20.0",
     "pyyaml==6.0.2",
     "python-dotenv==1.0.1",
     "python-multipart==0.0.12",
@@ -60,8 +64,21 @@ dev = [
     "hypothesis>=6.0",
 ]
 
+[project.scripts]
+ai-congress = "ai_congress.cli.main:app"
+
+[project.urls]
+Repository = "https://github.com/jasperan/ai-congress"
+Changelog = "https://github.com/jasperan/ai-congress/blob/main/CHANGELOG.md"
+
+[tool.setuptools.dynamic]
+version = { attr = "ai_congress.__version__" }
+
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+ai_congress = ["resources/*", "web/*", "web/assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

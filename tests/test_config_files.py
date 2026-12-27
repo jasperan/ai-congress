@@ -5,7 +5,7 @@ from pathlib import Path
 
 from ai_congress.core.acp.message import PersonalityProfile
 
-CONFIG = Path(__file__).resolve().parent.parent / "config"
+CONFIG = Path(__file__).resolve().parent.parent / "src" / "ai_congress" / "resources"
 
 
 def _load(name):

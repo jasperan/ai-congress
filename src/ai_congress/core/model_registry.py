@@ -5,6 +5,7 @@ from typing import List, Dict, Optional
 from .ollama_client import OllamaClient
 from ..utils.config_loader import OllamaConfig
 import logging
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +21,7 @@ class ModelRegistry:
         )
         self.models_cache: Dict[str, Dict] = {}
         self.weights: Dict[str, float] = {}
+        self.measured: set[str] = set()  # models whose weight came from a benchmark run
 
     async def list_available_models(self) -> List[Dict]:
         """List all available Ollama models.
@@ -88,6 +90,36 @@ class ModelRegistry:
         """Get performance weight for a model"""
         return self.weights.get(model_name, 0.5)  # Default to 0.5
 
+    def council_weights(self, models: List[str]) -> List[float]:
+        """Voting weights for one council.
+
+        Weights are used only when every seat has a measured accuracy. Mixing
+        measured and default values would silently demote the unmeasured models,
+        so otherwise each model gets one vote.
+        """
+        if models and all(m in self.measured for m in models):
+            return [self.get_model_weight(m) for m in models]
+        return [1.0] * len(models)
+
+    def suggest_council(self, size: int = 5, max_size_gb: float = 12.0) -> List[str]:
+        """A default council from the installed models.
+
+        Models of one family share training data and therefore mistakes, so each
+        family gets one seat, taken by its largest model that is still quick to
+        run locally. Embedding models cannot vote.
+        """
+        families: Dict[str, Dict] = {}
+        for model in self.filter_lightweight_models(list(self.models_cache.values()), max_size_gb):
+            name = model["name"]
+            if re.search(r"embed|minilm|bge|rerank", name, re.I):
+                continue
+            family = re.match(r"[a-z]+(?:-[a-z]+)*", name.split("/")[-1].lower())
+            key = family.group(0) if family else name
+            if key not in families or (model.get("size") or 0) > (families[key].get("size") or 0):
+                families[key] = model
+        ranked = sorted(families.values(), key=lambda m: m.get("size") or 0, reverse=True)
+        return [m["name"] for m in ranked[:size]]
+
     async def load_benchmark_weights(self, benchmark_file: str):
         """Load model weights from benchmark file.
 
@@ -109,6 +141,8 @@ class ModelRegistry:
                 # Normalize accuracy to 0-1 range
                 accuracy = data.get('accuracy', 0.5)
                 self.set_model_weight(model_name, accuracy)
+                if data.get('measured'):  # a benchmark date, not an estimate
+                    self.measured.add(model_name)
                 applied += 1
 
             logger.info(

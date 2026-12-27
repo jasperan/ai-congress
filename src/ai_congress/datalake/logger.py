@@ -17,6 +17,8 @@ from typing import Any, Dict, List, Optional
 
 from .connection import OraclePoolManager
 
+from ..utils.paths import data_dir
+
 logger = logging.getLogger(__name__)
 
 
@@ -37,12 +39,12 @@ class EventLogger:
         pool_manager: OraclePoolManager,
         batch_size: int = 20,
         flush_interval: float = 5.0,
-        fallback_dir: str = "data/events",
+        fallback_dir: str | None = None,
     ):
         self._pool = pool_manager
         self._batch_size = batch_size
         self._flush_interval = flush_interval
-        self._fallback_dir = fallback_dir
+        self._fallback_dir = fallback_dir or str(data_dir() / "events")
         self._fallback_hits = 0  # count of events written to the JSONL fallback
         self._queue: asyncio.Queue[Event] = asyncio.Queue(maxsize=10000)
         self._flush_task: Optional[asyncio.Task] = None

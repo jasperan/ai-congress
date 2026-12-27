@@ -27,6 +27,8 @@ from typing import AsyncGenerator, Dict, List, Optional, Tuple
 
 import ollama
 
+from ..utils.paths import resource
+
 logger = logging.getLogger(__name__)
 
 
@@ -188,10 +190,7 @@ def _get_phase(tick: int) -> Phase:
 
 def _load_agents(num_agents: int) -> List[dict]:
     """Load congress agents from config, mixing parties."""
-    config_path = os.path.join(
-        os.path.dirname(__file__), "..", "..", "..", "config", "us_congress.json"
-    )
-    config_path = os.path.normpath(config_path)
+    config_path = resource("us_congress.json")
 
     with open(config_path, "r") as f:
         all_agents = json.load(f)
@@ -221,10 +220,7 @@ def _load_agents(num_agents: int) -> List[dict]:
 
 def _load_lobby_agents() -> List[dict]:
     """Load lobby/witness agents from config."""
-    config_path = os.path.join(
-        os.path.dirname(__file__), "..", "..", "..", "config", "lobby_agents.json"
-    )
-    config_path = os.path.normpath(config_path)
+    config_path = resource("lobby_agents.json")
 
     if not os.path.exists(config_path):
         logger.warning("No lobby_agents.json found, skipping lobby agents")

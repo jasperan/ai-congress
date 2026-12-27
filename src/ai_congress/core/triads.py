@@ -9,11 +9,11 @@ import logging
 import os
 from typing import Dict, List, Optional
 
+from ..utils.paths import resource
+
 logger = logging.getLogger(__name__)
 
-DEFAULT_TRIADS_PATH = os.path.join(
-    os.path.dirname(__file__), "..", "..", "..", "config", "triads.json"
-)
+DEFAULT_TRIADS_PATH = resource("triads.json")
 
 
 class TriadError(ValueError):
@@ -44,11 +44,13 @@ def resolve_triad(
     path: Optional[str] = None,
     fallback_model: Optional[str] = None,
     available_models: Optional[List[str]] = None,
+    council: Optional[List[str]] = None,
 ) -> List[Dict]:
     """Resolve a triad name into a list of 3 agent specs.
 
-    Each spec has keys: role, name, model, system_prompt. If the hinted model
-    is not in available_models (when provided), fall back to fallback_model.
+    Each spec has keys: role, name, model, system_prompt. A hinted model that is
+    not in available_models is replaced by the next member of ``council``, so the
+    three roles still speak through different models, or by ``fallback_model``.
     """
     data = load_triads(path)
     triads = data.get("triads", {})
@@ -67,13 +69,14 @@ def resolve_triad(
                 f"triad '{name}' agent {idx} role='{role}' has no system_prompt "
                 "and no matching archetype"
             )
-        model = agent.get("model") or fallback_model
+        substitute = council[idx % len(council)] if council else fallback_model
+        model = agent.get("model") or substitute
         if available_models and model and model not in available_models:
             logger.info(
                 f"triad '{name}': model '{model}' not available, "
-                f"falling back to '{fallback_model}'"
+                f"falling back to '{substitute}'"
             )
-            model = fallback_model
+            model = substitute
         if not model:
             raise TriadError(
                 f"triad '{name}' agent {idx}: no model resolvable and no fallback"

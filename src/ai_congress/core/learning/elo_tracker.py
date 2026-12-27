@@ -13,14 +13,13 @@ import time
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from ...utils.paths import data_dir
+
 
 # Defaults
 DEFAULT_K = 32
 DEFAULT_RATING = 1200
 MAX_HISTORY = 10_000
-DEFAULT_DATA_PATH = os.path.join(
-    os.path.dirname(__file__), "..", "..", "..", "..", "data", "elo_ratings.json"
-)
 
 
 class ELOTracker:
@@ -32,7 +31,7 @@ class ELOTracker:
         k_factor: int = DEFAULT_K,
         default_rating: float = DEFAULT_RATING,
     ):
-        self.data_path = os.path.abspath(data_path or DEFAULT_DATA_PATH)
+        self.data_path = os.path.abspath(data_path or data_dir() / "elo_ratings.json")
         self.k_factor = k_factor
         self.default_rating = default_rating
         self._lock = threading.RLock()

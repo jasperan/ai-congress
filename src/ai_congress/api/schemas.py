@@ -19,9 +19,13 @@ class PersonalityCreate(BaseModel):
     system_prompt: str
 
 
+# Each listed model costs real inference, so one request has a bounded cost.
+MAX_MODELS = 20
+
+
 class ChatRequest(BaseModel):
     prompt: str
-    models: List[str]
+    models: Optional[List[str]] = Field(default=None, max_length=MAX_MODELS)  # None: pick from installed
     mode: str = config.swarm.default_mode
     temperature: float = 0.7
     temperatures: Optional[List[float]] = None
@@ -41,7 +45,7 @@ class DeliberationRequest(BaseModel):
     """POST /api/deliberation (4.2.3): run the 3-round council protocol."""
     question: str
     triad: Optional[str] = None          # named triad from config/triads.json
-    models: Optional[List[str]] = None   # alternative: build a council from raw models
+    models: Optional[List[str]] = Field(default=None, max_length=MAX_MODELS)   # alternative: build a council from raw models
     temperature: float = 0.7
     evidence: Optional[bool] = None      # None -> config.deliberation.evidence_grounded
     inference_backend: str = "ollama"    # ollama | pi | openai

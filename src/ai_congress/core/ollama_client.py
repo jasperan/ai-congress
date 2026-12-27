@@ -5,11 +5,7 @@ from typing import Dict, List, Optional, Any
 import ollama
 import logging
 
-from ..utils.logger import debug_action, error_message, truncate_text
-from ..utils.config_loader import load_config
-
 logger = logging.getLogger(__name__)
-config = load_config()
 
 
 class OllamaClient:
@@ -19,7 +15,7 @@ class OllamaClient:
         self.base_url = base_url
         self.timeout = timeout
         self.max_retries = max_retries
-        self.client = ollama.AsyncClient(host=base_url)
+        self.client = ollama.AsyncClient(host=base_url, timeout=timeout)
 
     async def list_models(self) -> List[Dict]:
         """List available models"""
@@ -62,10 +58,6 @@ class OllamaClient:
     ) -> Dict:
         """Send chat request to model"""
         try:
-            # Log the API call
-            prompt_preview = truncate_text(messages[-1]['content'] if messages else "", 50)
-            debug_action("OLLAMA_CALL", model, f"Initiating chat: {prompt_preview}...", config.logging.verbosity)
-
             response = await self.client.chat(
                 model=model,
                 messages=messages,
@@ -73,17 +65,9 @@ class OllamaClient:
                 stream=stream
             )
 
-            if stream:
-                debug_action("OLLAMA_RESPONSE", model, "Streaming response...", config.logging.verbosity)
-                return response
-
-            # Log successful response
-            content = response.get('message', {}).get('content', '')
-            debug_action("OLLAMA_RESPONSE", model, f"Generated: {truncate_text(content, 80)}", config.logging.verbosity)
-
             return response
         except Exception as e:
-            error_message("OLLAMA_ERROR", model, f"Chat failed: {str(e)}")
+            logger.warning("ollama chat with %s failed: %s", model, e)
             return {'message': {'content': ''}, 'error': str(e)}
 
     async def generate(

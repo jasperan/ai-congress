@@ -226,7 +226,7 @@ class TestDeliberationAPI:
         r = client.get("/api/triads")
         assert r.status_code == 200
         triads = r.json().get("triads", [])
-        assert len(triads) >= 20  # config/triads.json ships 20
+        assert len(triads) >= 20  # triads.json ships 20
         detail = client.get(f"/api/triads/{triads[0]['name']}")
         assert detail.status_code == 200
         assert "roles" in detail.json() or "models" in detail.json()
@@ -257,7 +257,7 @@ class TestDeliberationAPI:
             "metadata": {}, "engagement_compliance": None,
         }
         with patch("src.ai_congress.api.routes.deliberation.swarm") as fake_swarm:
-            fake_swarm.inference_backend = "ollama"
+            fake_swarm.using.return_value = fake_swarm
             fake_swarm.deliberation_swarm = AsyncMock(return_value=fake_result)
             client = self._client()
             r = client.post("/api/deliberation", json={
@@ -285,8 +285,8 @@ class TestDeliberationAPI:
             "confidence": 0.7, "vote_breakdown": {}, "agents_used": [],
             "metadata": {}, "engagement_compliance": None,
         }
-        with patch("src.ai_congress.api.routes.chat.swarm") as fake_swarm:
-            fake_swarm.inference_backend = "ollama"
+        with patch("src.ai_congress.api.council.swarm") as fake_swarm:
+            fake_swarm.using.return_value = fake_swarm
             fake_swarm.deliberation_swarm = AsyncMock(return_value=fake_result)
             client = self._client()
             r = client.post("/api/chat", json={

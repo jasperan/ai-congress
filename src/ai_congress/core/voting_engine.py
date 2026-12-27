@@ -1,11 +1,18 @@
 """
-Voting Engine - Implements ensemble decision-making algorithms
+Voting Engine - counts weighted votes over model answers.
 """
-from typing import List, Dict, Tuple
-import time
 import logging
+import time
+from typing import Dict, List, Optional, Sequence, Tuple
+
+from .ballot import contradicts, decision_key, extract_decision, group_decisions
 
 logger = logging.getLogger(__name__)
+
+# Similarity needed before two answers without a readable ballot are pooled.
+# The lexical fallback needs a much lower bar than embeddings to pool anything.
+_EMBEDDING_THRESHOLD = 0.72
+_LEXICAL_THRESHOLD = 0.35
 
 
 class VotingEngine:
@@ -16,110 +23,111 @@ class VotingEngine:
     def __init__(self, semantic_grouping: bool = True):
         """
         Args:
-            semantic_grouping: When True (default), responses that mean the
-                same thing but are worded differently pool their weight
-                (embedding similarity with lexical fallback). When False,
-                only exact normalized-string matches pool.
+            semantic_grouping: When True (default), answers are pooled by the
+                decision they reach, and answers without a readable decision by
+                similarity. When False, only identical text pools.
         """
         self.semantic_grouping = semantic_grouping
         self.voting_history = []
+
+    def group(self, responses: Sequence[str]) -> List[List[int]]:
+        """Partition answers into voting blocs, as lists of indexes.
+
+        Decisions are compared, not prose. Only when an answer states no
+        decision does similarity decide, and then never across a contradiction.
+        """
+        if not self.semantic_grouping:
+            blocs: Dict[str, List[int]] = {}
+            for i, text in enumerate(responses):
+                blocs.setdefault((text or "").strip().lower(), []).append(i)
+            return list(blocs.values())
+
+        decisions = [extract_decision(r) for r in responses]
+        groups = group_decisions(decisions)
+        merged: List[List[int]] = []
+        for group in groups:
+            home = next((g for g in merged if self._paraphrase(responses, decisions, g[0], group[0])), None)
+            if home is None:
+                merged.append(list(group))
+            else:
+                home.extend(group)
+        return merged
+
+    @staticmethod
+    def _paraphrase(responses, decisions, i: int, j: int) -> bool:
+        if decisions[i] is not None and decisions[j] is not None:
+            return False  # both voted, and group_decisions kept them apart
+        a, b = (responses[i] or "").strip(), (responses[j] or "").strip()
+        if not a or not b:
+            return a == b
+        if a.lower() == b.lower():
+            return True
+        if contradicts(a, b):
+            return False
+        from ..utils.semantic import embedding_available, text_similarity
+
+        threshold = _EMBEDDING_THRESHOLD if embedding_available() else _LEXICAL_THRESHOLD
+        return text_similarity(a, b) >= threshold
 
     def weighted_majority_vote(
         self,
         responses: List[str],
         weights: List[float],
-        model_names: List[str] = None
+        model_names: Optional[List[str]] = None,
+        groups: Optional[List[List[int]]] = None,
     ) -> Tuple[str, float, Dict]:
         """
-        Weighted majority voting - each response weighted by model performance
+        Count one weighted vote per answer.
 
         Args:
             responses: List of model responses
             weights: List of model weights (same length as responses)
             model_names: Optional list of model names for tracking
+            groups: Blocs already decided by the caller; default :meth:`group`
 
         Returns:
-            (winning_response, confidence_score, vote_breakdown)
+            (winning_response, share_of_the_vote, vote_breakdown)
+
+        The share is agreement, not a probability of being right.
         """
         if len(responses) != len(weights):
             raise ValueError("Responses and weights must have same length")
 
-        # Group responses and sum weights. When semantic grouping is enabled,
-        # paraphrases pool their weight instead of splitting the vote.
-        response_weights = {}
-        vote_details = {}
+        breakdown: Dict[str, Dict] = {}
+        for group in groups if groups is not None else self.group(responses):
+            # The bloc speaks through its heaviest member.
+            speaker = max(group, key=lambda i: weights[i])
+            # Its decision is named with the wording most of its members used.
+            wordings = [d for d in (extract_decision(responses[i]) for i in [speaker, *group]) if d]
+            keys = [decision_key(d) for d in wordings]
+            decision = wordings[keys.index(max(keys, key=keys.count))] if wordings else None
+            key = decision_key(decision) if decision else (responses[speaker] or "").strip().lower()
+            while key in breakdown:
+                key += " "  # the caller kept two blocs with one wording apart
+            breakdown[key] = {
+                "original": responses[speaker],
+                "original_weight": weights[speaker],
+                "decision": decision,
+                "weight": sum(weights[i] for i in group),
+                "votes": [weights[i] for i in group],
+                "models": [model_names[i] for i in group if model_names and i < len(model_names) and model_names[i]],
+            }
 
-        def _add(normalized_key: str, original: str, weight: float, model: str) -> None:
-            if normalized_key not in response_weights:
-                response_weights[normalized_key] = 0
-                vote_details[normalized_key] = {
-                    'original': original,
-                    'original_weight': weight,
-                    'weight': 0,
-                    'votes': [],
-                    'models': [],
-                }
-            response_weights[normalized_key] += weight
-            vote_details[normalized_key]['weight'] += weight
-            vote_details[normalized_key]['votes'].append(weight)
-            # Representative = highest-weight member (best winner text)
-            if weight > vote_details[normalized_key].get('original_weight', 0.0):
-                vote_details[normalized_key]['original'] = original
-                vote_details[normalized_key]['original_weight'] = weight
-            if model:
-                vote_details[normalized_key]['models'].append(model)
-
-        if self.semantic_grouping and len(responses) > 1:
-            # Semantic keys: first index of each similarity group serves as
-            # the canonical key for every member of that group. The threshold
-            # is adaptive: embeddings can catch loose paraphrases; the lexical
-            # fallback needs a much lower bar to pool anything at all.
-            from ..utils.semantic import embedding_available, text_similarity
-            similarity_threshold = 0.72 if embedding_available() else 0.35
-            keys: list[str] = []
-            for i, response in enumerate(responses):
-                canonical = (response or "").strip().lower()
-                for j in range(i):
-                    if text_similarity(responses[i], responses[j]) >= similarity_threshold:
-                        canonical = keys[j]
-                        break
-                keys.append(canonical)
-                _add(
-                    canonical,
-                    responses[i],
-                    weights[i],
-                    model_names[i] if model_names and i < len(model_names) else "",
-                )
-        else:
-            for i, response in enumerate(responses):
-                normalized = (response or "").strip().lower()
-                _add(
-                    normalized,
-                    response,
-                    weights[i],
-                    model_names[i] if model_names and i < len(model_names) else "",
-                )
-
-        # Find winner
-        winner = max(response_weights.items(), key=lambda x: x[1])
-        winning_response = vote_details[winner[0]]['original']
+        leading = max(breakdown.values(), key=lambda b: b["weight"])
         total_weight = sum(weights)
-        confidence = winner[1] / total_weight if total_weight > 0 else 0
+        share = leading["weight"] / total_weight if total_weight > 0 else 0
 
-        logger.info(f"Weighted vote winner: {winning_response[:50]}... (confidence: {confidence:.2f})")
-
-        # Record in voting history (bounded)
         self.voting_history.append({
             "timestamp": time.time(),
-            "winner": winning_response,
-            "confidence": confidence,
+            "winner": leading["original"],
+            "confidence": share,
             "num_responses": len(responses),
             "algorithm": "weighted_majority",
         })
         if len(self.voting_history) > self.MAX_HISTORY:
             self.voting_history = self.voting_history[-self.MAX_HISTORY:]
 
-        return winning_response, confidence, vote_details
+        return leading["original"], share, breakdown
 
     def majority_vote(
         self,

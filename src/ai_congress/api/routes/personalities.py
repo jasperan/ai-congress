@@ -6,10 +6,14 @@ from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from ...utils.paths import data_dir
+from ...utils.paths import resource
 from ..schemas import Personality, PersonalityCreate
 from ..state import load_personalities, security_ctx, event_logger
 
 logger = logging.getLogger(__name__)
+
+_LISTS = ["hollywood", "us_congress", "youtubers"]
 
 router = APIRouter(prefix="/api", tags=["personalities"])
 
@@ -25,10 +29,8 @@ async def list_personalities():
 async def create_personality(personality: PersonalityCreate):
     """Create a new custom personality (4.9.4: optional API key)."""
     event_logger.log("audit.personality_create", name=personality.name)
-    custom_file = "personalities/custom_personalities.json"
-
-    # Ensure directory exists
-    os.makedirs("personalities", exist_ok=True)
+    custom_file = data_dir() / "personalities.json"
+    custom_file.parent.mkdir(parents=True, exist_ok=True)
 
     # Load existing custom personalities
     custom_personalities = []
@@ -61,17 +63,19 @@ async def create_personality(personality: PersonalityCreate):
 @router.get("/personality-lists", response_model=List[str])
 async def list_personality_lists():
     """List available personality lists"""
-    return ["hollywood", "us_congress", "youtubers"]
+    return _LISTS
 
 
 @router.get("/personality-list/{list_name}", response_model=List[Personality])
 async def get_personality_list(list_name: str):
     """Get personalities from a specific list"""
+    if list_name not in _LISTS:
+        return []
     # Handle filename mapping: hollywood has _personalities suffix, others don't
     if list_name == "hollywood":
-        file_path = f"config/{list_name}_personalities.json"
+        file_path = resource(f"{list_name}_personalities.json")
     else:
-        file_path = f"config/{list_name}.json"
+        file_path = resource(f"{list_name}.json")
 
     if not os.path.exists(file_path):
         return []

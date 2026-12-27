@@ -57,6 +57,14 @@ async def list_models():
     return result
 
 
+@router.get("/models/council")
+async def suggested_council():
+    """The models seated when a request names none."""
+    if not model_registry.models_cache:
+        await model_registry.list_available_models()
+    return {"models": model_registry.suggest_council()}
+
+
 @router.post("/models/pull/{model_name}", dependencies=[Depends(security_ctx.require_api_key)])
 async def pull_model(model_name: str):
     """Pull a new model from Ollama"""
