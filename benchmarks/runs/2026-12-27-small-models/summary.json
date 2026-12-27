@@ -1,0 +1,150 @@
+{
+  "questions": 100,
+  "models": [
+    "llama3.2:3b",
+    "granite3.3:2b",
+    "qwen2.5:3b",
+    "phi4-mini:3.8b",
+    "gemma3:4b"
+  ],
+  "best_single": "gemma3:4b",
+  "oracle": 0.94,
+  "error_overlap": 0.5219352996305459,
+  "protocols": {
+    "single:llama3.2:3b": {
+      "accuracy": 0.62,
+      "low": 0.52,
+      "high": 0.71,
+      "calls": 1,
+      "tokens": 108
+    },
+    "single:granite3.3:2b": {
+      "accuracy": 0.63,
+      "low": 0.53,
+      "high": 0.72,
+      "calls": 1,
+      "tokens": 157
+    },
+    "single:qwen2.5:3b": {
+      "accuracy": 0.76,
+      "low": 0.67,
+      "high": 0.84,
+      "calls": 1,
+      "tokens": 145
+    },
+    "single:phi4-mini:3.8b": {
+      "accuracy": 0.69,
+      "low": 0.6,
+      "high": 0.78,
+      "calls": 1,
+      "tokens": 151
+    },
+    "single:gemma3:4b": {
+      "accuracy": 0.78,
+      "low": 0.7,
+      "high": 0.86,
+      "calls": 1,
+      "tokens": 128
+    },
+    "council": {
+      "accuracy": 0.82,
+      "low": 0.74,
+      "high": 0.89,
+      "calls": 5,
+      "tokens": 688,
+      "gain": {
+        "mean": 0.04,
+        "low": -0.05,
+        "high": 0.13
+      }
+    },
+    "weighted": {
+      "accuracy": 0.84,
+      "low": 0.76,
+      "high": 0.91,
+      "calls": 5,
+      "tokens": 688,
+      "gain": {
+        "mean": 0.06,
+        "low": 0.01,
+        "high": 0.12
+      }
+    },
+    "sampled": {
+      "accuracy": 0.79,
+      "low": 0.71,
+      "high": 0.87,
+      "calls": 5,
+      "tokens": 645,
+      "gain": {
+        "mean": 0.01,
+        "low": -0.04,
+        "high": 0.06
+      }
+    },
+    "debate": {
+      "accuracy": 0.83,
+      "low": 0.75,
+      "high": 0.9,
+      "calls": 8.3,
+      "tokens": 1208,
+      "gain": {
+        "mean": 0.05,
+        "low": -0.03,
+        "high": 0.14
+      }
+    }
+  },
+  "by_source": {
+    "ARC-Challenge": {
+      "n": 50,
+      "single:llama3.2:3b": 0.78,
+      "single:granite3.3:2b": 0.64,
+      "single:qwen2.5:3b": 0.82,
+      "single:phi4-mini:3.8b": 0.82,
+      "single:gemma3:4b": 0.76,
+      "council": 0.84,
+      "weighted": 0.84,
+      "sampled": 0.76,
+      "debate": 0.86
+    },
+    "GSM8K": {
+      "n": 50,
+      "single:llama3.2:3b": 0.46,
+      "single:granite3.3:2b": 0.62,
+      "single:qwen2.5:3b": 0.7,
+      "single:phi4-mini:3.8b": 0.56,
+      "single:gemma3:4b": 0.8,
+      "council": 0.8,
+      "weighted": 0.84,
+      "sampled": 0.82,
+      "debate": 0.8
+    }
+  },
+  "agreement": {
+    "5": {
+      "n": 34,
+      "accuracy": 1.0
+    },
+    "4": {
+      "n": 27,
+      "accuracy": 0.8888888888888888
+    },
+    "3": {
+      "n": 16,
+      "accuracy": 0.8125
+    },
+    "2": {
+      "n": 16,
+      "accuracy": 0.6875
+    },
+    "1": {
+      "n": 7,
+      "accuracy": 0.0
+    }
+  },
+  "debate_moves": {
+    "right_to_wrong": 16,
+    "wrong_to_right": 47
+  }
+}

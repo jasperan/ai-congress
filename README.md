@@ -29,9 +29,9 @@ uv tool install git+https://github.com/jasperan/ai-congress
 ai-congress ask "A train leaves at 14:20 and arrives at 17:05. How many minutes is the trip?"
 ```
 
-<img src="docs/images/ask.svg" alt="Terminal output of ai-congress ask: 165 leads with 2 votes to 3, short of a majority, followed by each dissenting answer">
+<img src="docs/images/ask.svg" alt="Terminal output of ai-congress ask: 165 leads with two of five votes, short of a majority, followed by each dissenting answer">
 
-That is a real run with five small models. Two got it right and three made three different mistakes, so the tool says the answer *leads*. It does not say the council agreed.
+That is a real run with five small models. Two voted for the right answer and the other three went three different ways, so the tool says 165 *leads*. It does not say the council agreed. Small models vary: in other runs of this question all five disagreed.
 
 ```bash
 ai-congress ask --debate "Should we rewrite the billing service?"   # argue, then vote again
@@ -45,7 +45,7 @@ With no `-m`, it seats one installed model per family, because siblings share tr
 
 ## How a vote is counted
 
-Counting is the hard part. "Yes, adopt microservices" and "No, do not adopt microservices" are nearly the same sentence: a common embedding model puts them at 0.94 cosine similarity, so a council that pools answers by similarity reports two opposite answers as unanimous. An earlier version of this project did exactly that.
+Counting is the hard part. "Yes, adopt microservices" and "No, do not adopt microservices" are nearly the same sentence: a common embedding model (`all-MiniLM-L6-v2`) puts them at 0.90 cosine similarity, so a council that pools answers by similarity reports two opposite answers as unanimous. An earlier version of this project did exactly that.
 
 1. **Every member ends its answer with a ballot**, such as `VOTE: No` or `VOTE: 165`. The vote is read from that line, not from the prose above it.
 2. **Exact answers are compared exactly.** Numbers, options, yes and no either match or they don't.
@@ -60,14 +60,33 @@ One model has one vote. If you [benchmark your own models](docs/benchmark.md), t
 ## Does it help?
 
 <!-- benchmark -->
-BENCHMARK_BLOCK
+A little, on this test, and less than you might hope. Five small models (2 to 4 billion parameters) answered 100 school maths and science questions:
+
+| | Right | Compared with the best single model | Calls |
+|---|--:|:-:|--:|
+| Council, accuracy-weighted | 84% | +6 (+1 to +12) | 5 |
+| Council, one model one vote | 82% | +4 (−5 to +13) | 5 |
+| Council, debate when split | 83% | +5 (−3 to +14) | 8.3 |
+| Best model asked five times | 79% | +1 (−4 to +6) | 5 |
+| Best single model (`gemma3:4b`) | 78% | | 1 |
+
+Ranges are 95% intervals, in points. Only the weighted vote clears zero, and its lead over asking the best model five times (+5, −1 to +12) does not. Debate got one more question right than a plain vote, for two thirds more calls.
+
+What the count does tell you is when to be careful:
+
+| Votes for the winner | Questions | Winner was right |
+|---|--:|--:|
+| 4 or 5 of 5 | 61 | 95% |
+| 3 or fewer | 39 | 62% |
+
+The [method, caveats and raw answers](docs/benchmark.md) are in the repository, and `ai-congress bench` runs the same test on your own models.
 <!-- /benchmark -->
 
 ## When to use something simpler
 
 - **You have access to one strong model.** Ask it. A council of small models rarely beats a much better single one.
 - **The question can be checked.** Run the code, look it up, do the sum. Agreement is not proof: models trained on similar data [make correlated mistakes](https://proceedings.mlr.press/v267/kim25e.html), and [consensus is not verification](https://arxiv.org/abs/2603.06612).
-- **You need speed.** A vote costs one call per member. A debate costs three to four.
+- **You need speed.** A vote costs one call per member, and a debate at least three. When members word their answers differently, comparing the wordings adds short calls: up to 30 with five members in our recorded sessions.
 
 A council earns its cost when the question is a judgement call and you want to see the strongest objection before you decide.
 

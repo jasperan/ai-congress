@@ -38,7 +38,7 @@ A file named `triads.json`, `personalities.json` or `models_benchmark.json` in `
 
 ## Voting weights
 
-Every model has one vote. To let accurate models count for more, measure yours:
+Every model has one vote. To let accurate models count for more, [measure](benchmark.md) yours:
 
 ```bash
 ai-congress bench --save-weights
