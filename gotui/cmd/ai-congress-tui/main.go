@@ -63,7 +63,7 @@ func run() error {
 		askFlag       = flag.String("ask", "", "ask one question, print the verdict, then exit")
 		modeFlag      = flag.String("mode", "", "swarm mode for --ask: "+strings.Join(api.Modes, ", "))
 		votingFlag    = flag.String("voting", "", "voting strategy for --ask: classic or semantic")
-		backendFlag   = flag.String("backend", "", "inference backend for --ask: ollama, pi or openai")
+		backendFlag   = flag.String("backend", "", "inference backend for --ask: ollama, pi, openai or muse")
 		triadFlag     = flag.String("triad", "", "deliberation triad for --ask")
 		evidenceFlag  = flag.Bool("evidence", false, "ground a deliberation --ask in web-search evidence")
 		healthFlag    = flag.Bool("health", false, "print service health, then exit")

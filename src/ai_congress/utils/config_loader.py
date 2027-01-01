@@ -50,6 +50,22 @@ class PiBackendConfig(BaseModel):
         return bool(self.api_key)
 
 
+class MuseConfig(BaseModel):
+    """Config for a local Muse-Glimmer server (ExLlamaV3 through TabbyAPI).
+
+    Opt-in with ``inference_backend: muse`` (``-b muse``) or by seating
+    ``muse-glimmer`` by name. It is not the default and never an Ollama
+    model. The server ignores the model name sent, so the Hugging Face id
+    works too.
+    """
+    base_url: str = "http://127.0.0.1:8020/v1"
+    model: str = "muse-glimmer"
+    timeout: int = 600
+    max_retries: int = 3
+    max_tokens: int = 4096
+    reasoning_effort: str = "low"
+
+
 class SwarmConfig(BaseModel):
     default_mode: str = "multi_model"
     multi_request: Dict[str, Any] = Field(default_factory=lambda: {"temperatures": [0.3, 0.7, 1.0, 1.2]})
@@ -221,6 +237,7 @@ class Config(BaseModel):
     ollama: OllamaConfig = Field(default_factory=OllamaConfig)
     openai: OpenAIConfig = Field(default_factory=OpenAIConfig)
     pi: PiBackendConfig = Field(default_factory=PiBackendConfig)
+    muse: MuseConfig = Field(default_factory=MuseConfig)
     swarm: SwarmConfig = Field(default_factory=SwarmConfig)
     voting: VotingConfig = Field(default_factory=VotingConfig)
     deliberation: DeliberationConfigModel = Field(default_factory=DeliberationConfigModel)
@@ -320,6 +337,12 @@ def _apply_env_overrides(config: Config) -> Config:
         config.pi.base_url = os.getenv("PI_BASE_URL")
     if os.getenv("PI_MODEL"):
         config.pi.model = os.getenv("PI_MODEL")
+
+    # Local Muse-Glimmer server (OpenAI-compatible, no API key)
+    if os.getenv("MUSE_BASE_URL"):
+        config.muse.base_url = os.getenv("MUSE_BASE_URL")
+    if os.getenv("MUSE_MODEL"):
+        config.muse.model = os.getenv("MUSE_MODEL")
 
     # Security hardening (4.9): optional shared API key + rate-limit tuning
     if os.getenv("AICONGRESS_API_KEY"):

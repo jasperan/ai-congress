@@ -49,6 +49,7 @@ class Bench:
         self.swarm = SwarmOrchestrator(
             self.registry, VotingEngine(), self.config.ollama,
             openai_config=self.config.openai, pi_config=self.config.pi,
+            muse_config=self.config.muse,
         )
         budget = SpendGovernor(
             self.config.security.max_cloud_calls_per_run, self.config.security.max_cloud_calls_per_session,
@@ -75,10 +76,16 @@ class Bench:
                 return requested
             if backend == "pi":
                 return self.swarm.pi_models
+            if backend == "muse":
+                return [self.config.muse.model]
             fail("Name the remote models to seat, for example -m gpt-5-mini -m gpt-5.")
         installed = await self.installed()
         if requested:
-            missing = [m for m in requested if m not in installed and f"{m}:latest" not in installed]
+            remote = set(self.swarm.remote_models())
+            missing = [
+                m for m in requested
+                if m not in installed and f"{m}:latest" not in installed and m not in remote
+            ]
             if missing:
                 fail(
                     f"Not installed: {', '.join(missing)}\n"
@@ -122,7 +129,7 @@ def ask(
     samples: int = typer.Option(0, "--samples", help="Ask one model this many times instead of several models once."),
     evidence: bool = typer.Option(False, "--evidence", help="Ground the debate in web search results."),
     temperature: float = typer.Option(0.7, "--temperature", "-t", min=0.0, max=2.0),
-    backend: str = typer.Option("ollama", "--backend", "-b", help="ollama, openai, or pi."),
+    backend: str = typer.Option("ollama", "--backend", "-b", help="ollama, openai, pi, or muse."),
     full: bool = typer.Option(False, "--full", "-f", help="Print every model's complete answer."),
     as_json: bool = typer.Option(False, "--json", help="Print the full record as JSON."),
 ):

@@ -110,6 +110,17 @@ ai-congress ask -b openai -m model-one -m model-two "..."
 
 Remote runs have a spending limit of 60 calls per run by default. All settings are in [docs/configuration.md](docs/configuration.md) and [`.env.example`](.env.example).
 
+### Muse-Glimmer locally
+
+[Muse-Glimmer-1.5-30B-Ora-1.9bpw-OR](https://huggingface.co/oracomputing/Muse-Glimmer-1.5-30B-Ora-1.9bpw-OR) is a ready-made option when its own server is running (ExLlamaV3 through TabbyAPI, about 8.7 GB of free GPU memory). It is text-only, has no embeddings, and does not run in Ollama.
+
+```bash
+ai-congress ask -b muse "A train leaves at 14:20 and arrives at 17:05. How many minutes is the trip?"
+ai-congress ask -m muse-glimmer -m llama3.2:3b "Should we rewrite the billing service?"
+```
+
+It also appears in the web page's member list as `muse-glimmer` with the `muse` tag. It listens on `http://127.0.0.1:8020/v1` by default; set `MUSE_BASE_URL` to change that. Ollama stays the default backend.
+
 ## How a debate works
 
 1. Each member gives an opening statement and votes. Nobody has seen anyone else.

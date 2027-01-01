@@ -36,6 +36,7 @@ swarm = SwarmOrchestrator(
     model_registry, voting_engine, config.ollama,
     openai_config=config.openai,
     pi_config=config.pi,
+    muse_config=config.muse,
 )
 
 # Security hardening (4.9): shared-key auth, rate limiting, spend guard
@@ -78,6 +79,7 @@ def get_enhanced_orchestrator() -> EnhancedOrchestrator:
             ollama_client=swarm.ollama_client,
             personality_loader=personality_loader,
             pi_client=swarm.pi_client,
+            muse_client=swarm.muse_client,
             inference_backend=swarm.inference_backend,
             intelligence_config=getattr(config, "intelligence", None),
             learning_config=getattr(config, "learning", None),
@@ -131,6 +133,22 @@ def pi_models() -> List[dict]:
         }
         for m in config.pi.preferred_models
     ]
+
+
+def muse_models() -> List[dict]:
+    """Muse-Glimmer, served locally by its own OpenAI-compatible server.
+
+    Listed even when the server is down so it is a ready-made choice in the
+    picker; it is never an Ollama model.
+    """
+    if not config.muse.base_url:
+        return []
+    return [{
+        "name": config.muse.model,
+        "size": 0,
+        "weight": model_registry.get_model_weight(config.muse.model),
+        "backend": "muse",
+    }]
 
 
 async def load_personalities() -> List[dict]:

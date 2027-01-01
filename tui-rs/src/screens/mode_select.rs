@@ -11,7 +11,7 @@ use crate::theme;
 
 const SWARM_MODES: &[&str] = &["multi_model", "multi_request", "hybrid", "personality", "deliberation", "streaming"];
 const VOTING_MODES: &[&str] = &["classic", "semantic"];
-const BACKENDS: &[&str] = &["ollama", "openai"];
+const BACKENDS: &[&str] = &["ollama", "openai", "muse"];
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum SessionMode {

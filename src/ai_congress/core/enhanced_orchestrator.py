@@ -106,6 +106,7 @@ class EnhancedOrchestrator:
         rag_engine=None,
         web_search_engine=None,
         pi_client=None,
+        muse_client=None,
         inference_backend: str = "ollama",
         intelligence_config: Optional[IntelligenceConfig] = None,
         learning_config=None,
@@ -114,7 +115,8 @@ class EnhancedOrchestrator:
         self.voting_engine = voting_engine
         self.ollama_client = ollama_client
         self.pi_client = pi_client
-        self.inference_backend = inference_backend  # "ollama" | "openai" | "pi"
+        self.muse_client = muse_client
+        self.inference_backend = inference_backend  # "ollama" | "openai" | "pi" | "muse"
         self.personality_loader = personality_loader
         self.rag_engine = rag_engine
         self.web_search_engine = web_search_engine
@@ -282,19 +284,25 @@ class EnhancedOrchestrator:
             messages.append({"role": "user", "content": prompt})
 
             # Route through the configured inference backend. pi backend
-            # (deepseek-v4-flash via opencode-go) uses its own remote model id.
+            # (deepseek-v4-flash via opencode-go) uses its own remote model id;
+            # Muse-Glimmer is served by its own local server.
             if self.inference_backend == "pi" and self.pi_client is not None:
                 client, effective_model = self.pi_client, self.pi_client.model
+            elif self.inference_backend == "muse" and self.muse_client is not None:
+                client, effective_model = self.muse_client, model_name
+            elif self.muse_client is not None and model_name == self.muse_client.model:
+                client, effective_model = self.muse_client, model_name
             else:
                 client, effective_model = self.ollama_client, model_name
 
+            limit = self.muse_client.timeout if client is self.muse_client else timeout
             response = await asyncio.wait_for(
                 client.chat(
                     model=effective_model,
                     messages=messages,
                     options={"temperature": temperature},
                 ),
-                timeout=timeout,
+                timeout=limit,
             )
             content = (response.get("message") or {}).get("content", "")
             if response.get("error") or not content.strip():
