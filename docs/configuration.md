@@ -39,7 +39,7 @@ A file named `triads.json`, `personalities.json` or `models_benchmark.json` in `
 
 ## Muse-Glimmer
 
-[Muse-Glimmer-1.5-30B-Ora-1.9bpw-OR](https://huggingface.co/oracomputing/Muse-Glimmer-1.5-30B-Ora-1.9bpw-OR) needs its own OpenAI-compatible server (ExLlamaV3 through TabbyAPI, about 8.7 GB of free GPU memory). It is not an Ollama model, is text-only, has no embeddings, and is never the default backend. The preset is:
+[Muse-Glimmer-1.5-30B-Ora-1.9bpw-OR](https://huggingface.co/oracomputing/Muse-Glimmer-1.5-30B-Ora-1.9bpw-OR) needs its own OpenAI-compatible server (ExLlamaV3 through TabbyAPI, about 8.7 GB of free GPU memory). Add `--served-model-name muse-glimmer --port 8020 --disable-auth true --max-seq-len 32768` to the model page's TabbyAPI start command, and keep it on `127.0.0.1`, because it has no login. It is not an Ollama model, is text-only, has no embeddings, and is never the default backend. The preset is:
 
 ```yaml
 muse:

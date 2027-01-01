@@ -112,7 +112,7 @@ Remote runs have a spending limit of 60 calls per run by default. All settings a
 
 ### Muse-Glimmer locally
 
-[Muse-Glimmer-1.5-30B-Ora-1.9bpw-OR](https://huggingface.co/oracomputing/Muse-Glimmer-1.5-30B-Ora-1.9bpw-OR) is a ready-made option when its own server is running (ExLlamaV3 through TabbyAPI, about 8.7 GB of free GPU memory). It is text-only, has no embeddings, and does not run in Ollama.
+[Muse-Glimmer-1.5-30B-Ora-1.9bpw-OR](https://huggingface.co/oracomputing/Muse-Glimmer-1.5-30B-Ora-1.9bpw-OR) is a ready-made option when its own server is running (ExLlamaV3 through TabbyAPI, about 8.7 GB of free GPU memory). Add `--served-model-name muse-glimmer --port 8020 --disable-auth true --max-seq-len 32768` to the model page's TabbyAPI start command, and keep it on `127.0.0.1`, because it has no login. It is text-only, has no embeddings, and does not run in Ollama.
 
 ```bash
 ai-congress ask -b muse "A train leaves at 14:20 and arrives at 17:05. How many minutes is the trip?"
