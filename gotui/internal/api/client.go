@@ -266,6 +266,7 @@ const (
 	BackendOllama = "ollama"
 	BackendPi     = "pi"
 	BackendOpenAI = "openai"
+	BackendMuse   = "muse"
 )
 
 // Modes are the swarm modes the service dispatches, in the order the CLI

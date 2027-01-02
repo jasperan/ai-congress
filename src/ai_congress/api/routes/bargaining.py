@@ -31,16 +31,19 @@ async def bargain(request: BargainingRequest):
     try:
         available = await swarm.model_registry.list_available_models()
         live = [m["name"] for m in available]
+        remote = set(swarm.remote_models())
         requested = models or [m["name"] for m in available][:3]
-        models = [m for m in requested if m in live] or requested
+        models = [m for m in requested if m in live or m in remote] or requested
         agents = [{"name": f"member_{i}", "model": m} for i, m in enumerate(models, 1)]
 
-        # Pick the client matching the requested backend (pi/openai when asked)
+        # Pick the client matching the requested backend (pi/openai/muse when asked)
         client = swarm.ollama_client
         if request.inference_backend == "pi" and swarm.pi_client is not None:
             client = swarm.pi_client
         elif request.inference_backend == "openai" and swarm.openai_client is not None:
             client = swarm.openai_client
+        elif request.inference_backend == "muse" and swarm.muse_client is not None:
+            client = swarm.muse_client
 
         session = BargainingSession(
             client=GenerateAdapter(client),

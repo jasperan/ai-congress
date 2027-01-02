@@ -11,6 +11,7 @@ A `.env` file in the working directory is read at startup. [`.env.example`](../.
 | `OLLAMA_BASE_URL` | where Ollama listens |
 | `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL` | any OpenAI-compatible endpoint, used with `-b openai` |
 | `OPENCODE_GO_API_KEY` | DeepSeek models through opencode-go, used with `-b pi` |
+| `MUSE_BASE_URL`, `MUSE_MODEL` | the local Muse-Glimmer server, used with `-b muse` or by naming `muse-glimmer` |
 | `AICONGRESS_API_KEY` | protects routes that change something |
 | `AI_CONGRESS_DATA` | where sessions are kept |
 | `ORACLE_PASSWORD` | turns on Oracle AI Database, below |
@@ -35,6 +36,21 @@ security:
 ```
 
 A file named `triads.json`, `personalities.json` or `models_benchmark.json` in `config/` replaces the bundled one. The originals are in [`src/ai_congress/resources`](../src/ai_congress/resources).
+
+## Muse-Glimmer
+
+[Muse-Glimmer-1.5-30B-Ora-1.9bpw-OR](https://huggingface.co/oracomputing/Muse-Glimmer-1.5-30B-Ora-1.9bpw-OR) needs its own OpenAI-compatible server (ExLlamaV3 through TabbyAPI, about 8.7 GB of free GPU memory). Add `--served-model-name muse-glimmer --port 8020 --disable-auth true --max-seq-len 32768` to the model page's TabbyAPI start command, and keep it on `127.0.0.1`, because it has no login. It is not an Ollama model, is text-only, has no embeddings, and is never the default backend. The preset is:
+
+```yaml
+muse:
+  base_url: http://127.0.0.1:8020/v1
+  model: muse-glimmer
+  timeout: 600          # seconds; thinking can take a while
+  max_tokens: 4096      # floor: thinking counts against it, so a smaller cap leaves no answer
+  reasoning_effort: low # low, medium, high or xhigh
+```
+
+The preset sends no sampling values, so the server's recommended ones apply. `-b muse` sends the whole council to that server; naming `muse-glimmer` in a council with Ollama members seats it beside them.
 
 ## Voting weights
 

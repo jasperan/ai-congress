@@ -223,6 +223,7 @@ var BackendOptions = []huh.Option[string]{
 	huh.NewOption("ollama - local", api.BackendOllama),
 	huh.NewOption("pi - cloud (needs OPENCODE_GO_API_KEY)", api.BackendPi),
 	huh.NewOption("openai - OpenAI-compatible", api.BackendOpenAI),
+	huh.NewOption("muse - local Muse-Glimmer (needs its own server)", api.BackendMuse),
 }
 
 // ModelOptions builds the model multi-select list.

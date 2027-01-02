@@ -36,7 +36,7 @@ from .openai_client import OpenAIClient
 from .reasoning import CoTAgent, ReActAgent
 from .semantic_voting import ModelResponse, SemanticVotingEngine
 from .voting_engine import VotingEngine
-from ..utils.config_loader import OllamaConfig, OpenAIConfig, PiBackendConfig, load_config
+from ..utils.config_loader import MuseConfig, OllamaConfig, OpenAIConfig, PiBackendConfig, load_config
 
 logger = logging.getLogger(__name__)
 config = load_config()
@@ -75,6 +75,7 @@ class SwarmOrchestrator:
         ollama_config: OllamaConfig,
         openai_config: Optional[OpenAIConfig] = None,
         pi_config: Optional[PiBackendConfig] = None,
+        muse_config: Optional[MuseConfig] = None,
         inference_backend: str = "ollama",
     ):
         self.model_registry = model_registry
@@ -104,7 +105,19 @@ class SwarmOrchestrator:
                 max_retries=pi_config.max_retries,
             )
             self.pi_models = list(pi_config.preferred_models)
-        self.inference_backend = inference_backend  # "ollama" | "openai" | "pi"
+        self.muse_client: Optional[OpenAIClient] = None
+        if muse_config and muse_config.base_url:
+            self.muse_client = OpenAIClient(
+                base_url=muse_config.base_url,
+                model=muse_config.model,
+                timeout=muse_config.timeout,
+                max_retries=muse_config.max_retries,
+                max_tokens=muse_config.max_tokens,
+                reasoning_effort=muse_config.reasoning_effort,
+                send_temperature=False,
+                min_max_tokens=muse_config.max_tokens,
+            )
+        self.inference_backend = inference_backend  # "ollama" | "openai" | "pi" | "muse"
         self.max_concurrent = config.swarm.max_concurrent_requests
 
     # ── Backends ────────────────────────────────────────────────────────
@@ -115,12 +128,14 @@ class SwarmOrchestrator:
         Requests run concurrently on a shared instance, so the backend of one
         request must never be written onto the object another request reads.
         """
-        if backend not in ("ollama", "openai", "pi"):
-            raise ValueError(f"unknown inference backend '{backend}'; use ollama, openai or pi")
+        if backend not in ("ollama", "openai", "pi", "muse"):
+            raise ValueError(f"unknown inference backend '{backend}'; use ollama, openai, pi or muse")
         if backend == "openai" and self.openai_client is None:
             raise ValueError("the openai backend needs OPENAI_BASE_URL")
         if backend == "pi" and self.pi_client is None:
             raise ValueError("the pi backend needs OPENCODE_GO_API_KEY")
+        if backend == "muse" and self.muse_client is None:
+            raise ValueError("the muse backend needs MUSE_BASE_URL")
         bound = copy.copy(self)
         bound.inference_backend = backend
         # Metered calls are budgeted per run, so each run needs its own id.
@@ -130,6 +145,15 @@ class SwarmOrchestrator:
                 client.run_id = uuid.uuid4().hex
                 setattr(bound, name, client)
         return bound
+
+    def remote_models(self) -> List[str]:
+        """Model names served by configured remote or preset backends."""
+        names = list(self.pi_models)
+        if self.openai_client is not None and self.openai_client.model:
+            names.append(self.openai_client.model)
+        if self.muse_client is not None and self.muse_client.model:
+            names.append(self.muse_client.model)
+        return names
 
     def _route(self, model_name: str) -> tuple:
         """``(client, model id, backend)`` that serves a seat."""
@@ -141,6 +165,8 @@ class SwarmOrchestrator:
             # A name that is installed locally is a label, not a remote model id.
             local = requested in getattr(self.model_registry, "models_cache", {})
             return self.openai_client, self.openai_client.model if local or not requested else requested, "openai"
+        if self.inference_backend == "muse" and self.muse_client is not None:
+            return self.muse_client, requested or self.muse_client.model, "muse"
         # A council may mix local and remote members: a name that is not installed
         # but belongs to a configured remote backend is served there.
         if requested not in getattr(self.model_registry, "models_cache", {}):
@@ -148,6 +174,8 @@ class SwarmOrchestrator:
                 return self.pi_client, requested, "pi"
             if self.openai_client is not None and requested == self.openai_client.model:
                 return self.openai_client, requested, "openai"
+            if self.muse_client is not None and requested == self.muse_client.model:
+                return self.muse_client, requested, "muse"
         return self.ollama_client, requested, "ollama"
 
     # ── One model ───────────────────────────────────────────────────────

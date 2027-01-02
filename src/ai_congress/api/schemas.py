@@ -36,7 +36,7 @@ class ChatRequest(BaseModel):
     search_web: bool = False  # Enable web search
     document_ids: Optional[List[str]] = None  # Specific documents for RAG
     voting_mode: str = "classic"  # classic | semantic
-    inference_backend: str = "ollama"  # ollama | pi | openai
+    inference_backend: str = "ollama"  # ollama | pi | openai | muse
     triad: Optional[str] = None  # deliberation mode: named triad
     evidence: Optional[bool] = None  # deliberation mode: web-search evidence rounds
 
@@ -48,7 +48,7 @@ class DeliberationRequest(BaseModel):
     models: Optional[List[str]] = Field(default=None, max_length=MAX_MODELS)   # alternative: build a council from raw models
     temperature: float = 0.7
     evidence: Optional[bool] = None      # None -> config.deliberation.evidence_grounded
-    inference_backend: str = "ollama"    # ollama | pi | openai
+    inference_backend: str = "ollama"    # ollama | pi | openai | muse
     config: Optional[Dict[str, Any]] = None  # per-request DeliberationConfig overrides
 
 
@@ -61,7 +61,7 @@ class EnhancedChatRequest(BaseModel):
     use_rag: bool = False
     document_ids: Optional[List[str]] = None
     search_web: bool = False
-    inference_backend: str = "ollama"  # ollama | pi | openai
+    inference_backend: str = "ollama"  # ollama | pi | openai | muse
 
 
 class FeedbackRequest(BaseModel):

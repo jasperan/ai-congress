@@ -6,7 +6,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 
 from ..schemas import ModelInfo
-from ..state import config, model_registry, pi_models, security_ctx, swarm
+from ..state import config, model_registry, muse_models, pi_models, security_ctx, swarm
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +43,9 @@ async def list_models():
     # pi backend models (deepseek-v4-flash via opencode-go)
     result.extend(ModelInfo(**pm) for pm in pi_models())
 
+    # Muse-Glimmer on its own local server
+    result.extend(ModelInfo(**mm) for mm in muse_models())
+
     # Include OpenAI model if configured
     if swarm.openai_client is not None:
         result.append(ModelInfo(
@@ -68,6 +71,11 @@ async def suggested_council():
 @router.post("/models/pull/{model_name}", dependencies=[Depends(security_ctx.require_api_key)])
 async def pull_model(model_name: str):
     """Pull a new model from Ollama"""
+    if config.muse.base_url and model_name == config.muse.model:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{model_name} is served by its own server, not Ollama; there is nothing to pull.",
+        )
     success = await model_registry.pull_model(model_name)
     if success:
         return {"message": f"Model {model_name} pulled successfully"}

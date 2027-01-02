@@ -20,7 +20,7 @@ curl -s localhost:8000/api/chat -H 'Content-Type: application/json' -d '{
 | `temperatures` | | for `multi_request` and `hybrid`: one answer per value |
 | `evidence` | `false` | with `deliberation`: search the web before the debate |
 | `search_web`, `use_rag`, `document_ids` | | add web results or uploaded documents to the question |
-| `inference_backend` | `ollama` | `ollama`, `openai` or `pi` |
+| `inference_backend` | `ollama` | `ollama`, `openai`, `pi` or `muse` |
 
 The result:
 
